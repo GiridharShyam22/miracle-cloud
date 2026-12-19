@@ -175,26 +175,45 @@ export function NimbusChatbot() {
         </section>
       )}
 
-      {/* Glossy Border Floating Launcher */}
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        aria-label={open ? "Close Nimbus assistant" : "Open Nimbus assistant"}
-        title="Nimbus Assistant"
-        className="group relative flex h-14 w-14 items-center justify-center rounded-full p-[2.5px] shadow-[0_12px_28px_rgba(20,19,18,0.28)] transition-transform hover:scale-105 focus-visible:outline-none"
-        style={{
-          background:
-            "linear-gradient(135deg, rgba(255,255,255,0.95) 0%, #B89A7E 38%, #141312 68%, rgba(255,255,255,0.85) 100%)",
-        }}
-      >
-        <span className="flex h-full w-full items-center justify-center rounded-full bg-[#141312] ring-1 ring-inset ring-white/20">
-          {open ? (
-            <X className="h-5 w-5 text-white" strokeWidth={1.9} />
-          ) : (
-            <NimbusMark size={38} />
-          )}
-        </span>
-      </button>
+      {/* Glossy Border Floating Launcher + Label Tag */}
+      <div className="flex items-center gap-2.5">
+        {!open && (
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-label="Open Nimbus Chatbot"
+            className="rounded-full p-[1.5px] shadow-[0_10px_24px_rgba(20,19,18,0.18)] transition-transform hover:scale-[1.03] focus-visible:outline-none"
+            style={{
+              background:
+                "linear-gradient(135deg, rgba(255,255,255,0.95) 0%, #B89A7E 42%, #141312 75%, rgba(255,255,255,0.85) 100%)",
+            }}
+          >
+            <span className="flex items-center rounded-full bg-[#141312] px-4 py-2 text-[12px] font-semibold tracking-[0.04em] text-[#FBF9F6] ring-1 ring-inset ring-white/15">
+              Nimbus Chatbot
+            </span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setOpen((prev) => !prev)}
+          aria-label={open ? "Close Nimbus assistant" : "Open Nimbus assistant"}
+          title="Nimbus Chatbot"
+          className="group relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full p-[2.5px] shadow-[0_12px_28px_rgba(20,19,18,0.28)] transition-transform hover:scale-105 focus-visible:outline-none"
+          style={{
+            background:
+              "linear-gradient(135deg, rgba(255,255,255,0.95) 0%, #B89A7E 38%, #141312 68%, rgba(255,255,255,0.85) 100%)",
+          }}
+        >
+          <span className="flex h-full w-full items-center justify-center rounded-full bg-[#141312] ring-1 ring-inset ring-white/20">
+            {open ? (
+              <X className="h-5 w-5 text-white" strokeWidth={1.9} />
+            ) : (
+              <NimbusMark size={38} />
+            )}
+          </span>
+        </button>
+      </div>
     </div>
   );
 }
