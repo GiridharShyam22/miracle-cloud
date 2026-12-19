@@ -201,6 +201,7 @@ class CloudAccount(Base):
     read_role_arn: Mapped[str | None] = mapped_column(String(255), nullable=True)
     exec_role_arn: Mapped[str | None] = mapped_column(String(255), nullable=True)
     external_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    aws_region: Mapped[str | None] = mapped_column(String(32), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )

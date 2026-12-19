@@ -232,6 +232,7 @@ async def connect_live_aws(
         mode="live",
         read_role_arn=role_arn,
         external_id=external_id,
+        aws_region=payload.region.strip(),
     )
     db.add(acc)
     await db.flush()

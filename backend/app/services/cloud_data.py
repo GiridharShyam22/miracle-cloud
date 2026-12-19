@@ -59,7 +59,7 @@ async def sync(db: AsyncSession, actor: AuthPrincipal, key: UUID) -> dict:
                 429,
                 f"Live AWS Cost Explorer sync is rate-limited to once every {min_hours} hours to avoid AWS API fees.",
             )
-        live = LiveAWS(acc.read_role_arn, acc.external_id)
+        live = LiveAWS(acc.read_role_arn, acc.external_id, region=acc.aws_region)
         try:
             data = await run_in_threadpool(live.snapshot, acc.account_ref, end)
         except RuntimeError as exc:
