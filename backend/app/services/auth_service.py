@@ -200,7 +200,7 @@ async def factor_for(db, user):
 def check_factor(factor, code) -> bool:
     if not factor or not code:
         return False
-    code = code.strip()
+    code = "".join(code.split())
     digest = hash_token(code)
     if digest in factor.recovery_hashes:
         factor.recovery_hashes = [h for h in factor.recovery_hashes if h != digest]
@@ -354,12 +354,20 @@ async def initiate_mfa_setup(p):
         user, s = await recheck(db, p)
         if user.mfa_enabled:
             raise HTTPException(409, "Already enrolled")
-        secret = pyotp.random_base32()
         factor = await factor_for(db, user)
-        if not factor:
-            factor = MfaFactor(org_id=p.org_id, user_id=p.user_id)
-            db.add(factor)
-        factor.totp_secret_encrypted = encrypt_secret(secret)
+        secret: str | None = None
+        if factor and factor.verified_at is None:
+            try:
+                secret = decrypt_secret(factor.totp_secret_encrypted)
+            except ValueError:
+                secret = None
+        if not secret:
+            secret = pyotp.random_base32()
+            if not factor:
+                factor = MfaFactor(org_id=p.org_id, user_id=p.user_id)
+                db.add(factor)
+            factor.totp_secret_encrypted = encrypt_secret(secret)
+            factor.last_step = None
         await audit(db, user, "auth.mfa_setup")
         label = f"{user.full_name} ({user.email})" if user.full_name else user.email
         return pyotp.TOTP(secret).provisioning_uri(
