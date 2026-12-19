@@ -115,10 +115,31 @@ async def load(db: AsyncSession, org: UUID, key: UUID, stamp: tuple) -> Snapshot
         )
         for point in points.mappings():
             samples[point["resource_id"]].append(dict(point))
+    # For live AWS, distribute service-level Cost Explorer spend across matching resources
+    # when per-resource monthly_cost_usd is not populated (0.00).
+    live_service_cost: dict[str, Decimal] = defaultdict(lambda: Decimal("0.00"))
+    live_service_count: dict[str, int] = defaultdict(int)
+    if source == "aws_live":
+        cutoff_30 = end - timedelta(days=29)
+        for day, svc_name, cost in bills:
+            if day >= cutoff_30 and cost and cost > 0:
+                live_service_cost[svc_name] += Decimal(str(cost))
+        for r in rows:
+            live_service_count[r.resource_type] += 1
+
+    # Modest fallback on-demand monthly USD estimates (used only if Cost Explorer has $0 yet)
+    _FALLBACK_COST = {
+        "EC2": Decimal("30.00"),
+        "EBS": Decimal("10.00"),
+        "RDS": Decimal("65.00"),
+        "S3": Decimal("5.00"),
+        "ALB": Decimal("22.00"),
+    }
+
     resources = []
     for r in rows:
-        env = r.tags.get("Environment")
-        protected = env not in ("staging", "development") or any(
+        env = r.tags.get("Environment") or ("live" if source == "aws_live" else None)
+        explicit_protect = any(
             str(k).lower()
             in (
                 "critical",
@@ -131,6 +152,26 @@ async def load(db: AsyncSession, org: UUID, key: UUID, stamp: tuple) -> Snapshot
             )
             for k in r.tags
         )
+        protected = (
+            explicit_protect
+            if source == "aws_live"
+            else (env not in ("staging", "development") or explicit_protect)
+        )
+        res_cost = r.monthly_cost_usd
+        cost_basis = "reported"
+        if source == "aws_live" and (res_cost is None or res_cost <= 0):
+            svc_total = live_service_cost.get(r.resource_type, Decimal("0.00"))
+            svc_n = live_service_count.get(r.resource_type, 1)
+            if svc_total > 0:
+                res_cost = (svc_total / Decimal(svc_n)).quantize(Decimal("0.01"))
+                cost_basis = "cost_explorer_allocated"
+            else:
+                if r.resource_type == "EBS" and r.utilization_summary.get("storage_gb"):
+                    gb = Decimal(str(r.utilization_summary["storage_gb"]))
+                    res_cost = (gb * Decimal("0.08")).quantize(Decimal("0.01"))
+                else:
+                    res_cost = _FALLBACK_COST.get(r.resource_type, Decimal("15.00"))
+                cost_basis = "estimated_baseline"
         resources.append(
             {
                 "id": str(r.id),
@@ -138,7 +179,9 @@ async def load(db: AsyncSession, org: UUID, key: UUID, stamp: tuple) -> Snapshot
                 "service": r.resource_type,
                 "model": r.instance_type,
                 "state": r.state,
-                "cost": r.monthly_cost_usd,
+                "cost": res_cost,
+                "cost_basis": cost_basis,
+                "live": source == "aws_live",
                 "environment": env if not protected else "protected",
                 "protected": protected,
                 "samples": samples[r.id],

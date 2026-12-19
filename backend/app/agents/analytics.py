@@ -191,35 +191,58 @@ def monitor(snapshot: Snapshot) -> dict:
         if service not in ("EC2", "EBS"):
             continue
         samples = r["samples"]
-        fields = (
-            ["iops"]
-            if service == "EBS"
-            else ["cpu_pct", "memory_pct", "network_mb", "iops"]
-        )
-        if len(samples) != 30 or any(p.get(k) is None for p in samples for k in fields):
-            counts["incomplete"] += 1
-            continue
-        peak = {k: max(p[k] for p in samples) for k in fields}
+        is_live = bool(r.get("live"))
+        peak: dict[str, float] = {}
         kind = None
-        if service == "EBS" and r["state"] == "available" and peak["iops"] == 0:
-            kind = "unattached"
-        if service == "EC2" and r["state"] == "running":
-            if peak["cpu_pct"] < 30 and peak["memory_pct"] >= 70:
-                counts["memory_pressure"] += 1
-            if (
-                peak["cpu_pct"] < 5
-                and peak["memory_pct"] < 25
-                and peak["network_mb"] < 10
-                and peak["iops"] < 10
-            ):
-                kind = "idle"
-            elif (
-                peak["cpu_pct"] < 30
-                and peak["memory_pct"] < 45
-                and peak["network_mb"] < 12000
-                and peak["iops"] < 300
-            ):
-                kind = "oversized"
+
+        if is_live:
+            if service == "EBS" and r["state"] == "available":
+                kind = "unattached"
+                iops_vals = [p["iops"] for p in samples if p.get("iops") is not None]
+                peak = {"iops": float(max(iops_vals)) if iops_vals else 0.0}
+            elif service == "EC2" and r["state"] == "running":
+                cpu_vals = [float(p["cpu_pct"]) for p in samples if p.get("cpu_pct") is not None]
+                if not cpu_vals:
+                    # Brand-new instance with no CloudWatch points yet — still surface as review candidate
+                    counts["incomplete"] += 1
+                    continue
+                peak_cpu = max(cpu_vals)
+                peak = {"cpu_pct": round(peak_cpu, 2)}
+                if peak_cpu < 5:
+                    kind = "idle"
+                elif peak_cpu < 30:
+                    kind = "oversized"
+            else:
+                continue
+        else:
+            fields = (
+                ["iops"]
+                if service == "EBS"
+                else ["cpu_pct", "memory_pct", "network_mb", "iops"]
+            )
+            if len(samples) != 30 or any(p.get(k) is None for p in samples for k in fields):
+                counts["incomplete"] += 1
+                continue
+            peak = {k: max(p[k] for p in samples) for k in fields}
+            if service == "EBS" and r["state"] == "available" and peak["iops"] == 0:
+                kind = "unattached"
+            if service == "EC2" and r["state"] == "running":
+                if peak["cpu_pct"] < 30 and peak["memory_pct"] >= 70:
+                    counts["memory_pressure"] += 1
+                if (
+                    peak["cpu_pct"] < 5
+                    and peak["memory_pct"] < 25
+                    and peak["network_mb"] < 10
+                    and peak["iops"] < 10
+                ):
+                    kind = "idle"
+                elif (
+                    peak["cpu_pct"] < 30
+                    and peak["memory_pct"] < 45
+                    and peak["network_mb"] < 12000
+                    and peak["iops"] < 300
+                ):
+                    kind = "oversized"
         if not kind:
             continue
         counts[kind] += 1
@@ -227,22 +250,23 @@ def monitor(snapshot: Snapshot) -> dict:
             counts["protected"] += 1
             continue
         evidence = {
-            "days": 30,
+            "days": len(samples) if is_live else 30,
             "environment": r["environment"],
             "state": r["state"],
             "model": r["model"],
+            "cost_basis": r.get("cost_basis", "reported"),
             "peak": {k: float(v) for k, v in peak.items()},
         }
         if service == "EC2":
-            evidence["cpu_week_change"] = round(
-                float(
-                    mean(p["cpu_pct"] for p in samples[-7:])
-                    - mean(p["cpu_pct"] for p in samples[:7])
-                ),
-                2,
-            )
+            cpu_vals = [float(p["cpu_pct"]) for p in samples if p.get("cpu_pct") is not None]
+            if len(cpu_vals) >= 14:
+                evidence["cpu_week_change"] = round(
+                    float(mean(cpu_vals[-7:]) - mean(cpu_vals[:7])),
+                    2,
+                )
         else:
-            evidence["storage_gb"] = float(samples[-1]["storage_gb"] or 0)
+            last_gb = samples[-1].get("storage_gb") if samples else None
+            evidence["storage_gb"] = float(last_gb or 0)
         findings.append(
             {
                 "resource_id": r["id"],
