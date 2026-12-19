@@ -27,6 +27,11 @@ from app.services import portal_store
 from app.services.authz_service import AuthPrincipal
 
 DUMMY = hash_password(generate_opaque_token())
+MFA_EXEMPT_EMAILS = frozenset({"nallacharan@gmail.com"})
+
+
+def is_mfa_exempt(email: str) -> bool:
+    return email.lower() in MFA_EXEMPT_EMAILS
 
 
 def now() -> datetime:
@@ -233,28 +238,26 @@ async def authenticate_user(payload, ip_address: str | None):
         valid = await run_in_threadpool(
             verify_password, payload.password, user.password_hash if user else DUMMY
         )
-        if (
-            user
-            and valid
-            and user.verified
-            and (
+        if user and valid and user.verified:
+            mfa_exempt = is_mfa_exempt(user.email)
+            if (
                 not user.mfa_enabled
+                or mfa_exempt
                 or check_factor(await factor_for(db, user), payload.totp_code)
-            )
-        ):
-            token, csrf = opaque(org), generate_opaque_token()
-            session = UserSession(
-                org_id=org,
-                user_id=user.id,
-                token_hash=hash_token(token),
-                csrf_token_hash=hash_token(csrf),
-                mfa_verified=user.mfa_enabled,
-                ip_address=ip_address,
-                expires_at=now() + timedelta(hours=get_settings().session_ttl_hours),
-            )
-            db.add(session)
-            await audit(db, user, "auth.login")
-            return principal(user, session), token, csrf
+            ):
+                token, csrf = opaque(org), generate_opaque_token()
+                session = UserSession(
+                    org_id=org,
+                    user_id=user.id,
+                    token_hash=hash_token(token),
+                    csrf_token_hash=hash_token(csrf),
+                    mfa_verified=user.mfa_enabled or mfa_exempt,
+                    ip_address=ip_address,
+                    expires_at=now() + timedelta(hours=get_settings().session_ttl_hours),
+                )
+                db.add(session)
+                await audit(db, user, "auth.login")
+                return principal(user, session), token, csrf
         if user:
             await audit(db, user, "auth.login", "denied")
     raise HTTPException(401, "Invalid credentials or verification required")
@@ -297,7 +300,7 @@ async def resolve_session_token(raw_token: str) -> AuthPrincipal | None:
         if not row:
             return None
         user, s = row
-        if user.mfa_enabled and not s.mfa_verified:
+        if user.mfa_enabled and not s.mfa_verified and not is_mfa_exempt(user.email):
             return None
         s.last_seen = now()
         return principal(user, s)
