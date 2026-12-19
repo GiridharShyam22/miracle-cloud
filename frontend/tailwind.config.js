@@ -5,16 +5,16 @@ export default {
     extend: {
       colors: {
         nimbus: {
-          primary: '#111827',
-          secondary: '#1D4ED8',
-          accent: '#3B82F6',
+          primary: '#181818',
+          secondary: '#3F3F3F',
+          accent: '#737373',
           surface: '#FFFFFF',
-          canvas: '#F8FAFC',
-          border: '#E2E8F0',
+          canvas: '#F6F6F4',
+          border: '#E5E5E2',
         },
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+        sans: ['Inter Variable', 'Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
       },
     },
   },

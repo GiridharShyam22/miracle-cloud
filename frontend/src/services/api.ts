@@ -1,10 +1,12 @@
 import type {
+  AdminOverviewResponse,
   AuditLogItem,
   AuthUser,
   CloudAccount,
   MfaSetupResponse,
   Organization,
   OrgUser,
+  PortalRequestRecord,
   ReportItem,
   RoleType,
 } from "../types/api";
@@ -207,6 +209,35 @@ export const api = {
   listExecutions: (offset: number) =>
     request<{ items: ExecutionItem[] }>(
       "/api/v1/executions?limit=25&offset=" + offset,
+    ),
+
+  listMyRequests: () =>
+    request<{ items: PortalRequestRecord[] }>("/api/v1/requests"),
+
+  createRequest: (payload: {
+    provider: "aws" | "azure" | "gcp" | "oci" | "other";
+    request_type: "cloud_integration" | "report_access" | "support";
+    account_ref?: string;
+    details: string;
+  }) =>
+    request<PortalRequestRecord>("/api/v1/requests", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  getAdminOverview: () =>
+    request<AdminOverviewResponse>("/api/v1/admin/overview"),
+
+  updateAdminRequest: (
+    requestId: string,
+    payload: {
+      status: "approved" | "rejected" | "reviewed" | "pending";
+      admin_note?: string;
+    },
+  ) =>
+    request<PortalRequestRecord>(
+      `/api/v1/admin/requests/${encodeURIComponent(requestId)}`,
+      { method: "PATCH", body: JSON.stringify(payload) },
     ),
 };
 

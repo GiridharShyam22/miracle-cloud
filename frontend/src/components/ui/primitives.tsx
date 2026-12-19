@@ -8,7 +8,7 @@ export function Card({
   className?: string
 }) {
   return (
-    <div className={`rounded-lg border border-slate-200 bg-white shadow-sm ${className}`}>
+    <div className={`rounded-2xl border border-[#E5E5E2] bg-white ${className}`}>
       {children}
     </div>
   )
@@ -22,14 +22,14 @@ export function Button({
   variant?: 'primary' | 'secondary' | 'outline' | 'danger'
 }) {
   const styles = {
-    primary: 'bg-[#1D4ED8] text-white hover:bg-[#1E40AF] border border-transparent',
-    secondary: 'bg-[#111827] text-white hover:bg-slate-800 border border-transparent',
-    outline: 'bg-white text-[#111827] border border-slate-300 hover:bg-slate-50',
-    danger: 'bg-red-600 text-white hover:bg-red-700 border border-transparent',
+    primary: 'bg-[#181818] text-white hover:bg-[#2E2E2E] border border-[#181818]',
+    secondary: 'bg-[#F3F3F1] text-[#181818] hover:bg-[#E7E7E3] border border-[#E5E5E2]',
+    outline: 'bg-white text-[#181818] border border-[#D4D4D0] hover:bg-[#F6F6F4]',
+    danger: 'bg-white text-[#181818] border border-[#181818] hover:bg-[#181818] hover:text-white',
   }
   return (
     <button
-      className={`inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${styles[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${styles[variant]} ${className}`}
       {...props}
     />
   )
@@ -40,18 +40,16 @@ export function Badge({
   tone = 'neutral',
 }: {
   children: React.ReactNode
-  tone?: 'neutral' | 'blue' | 'amber' | 'green' | 'red'
+  tone?: 'neutral' | 'outline' | 'solid'
 }) {
   const tones = {
-    neutral: 'bg-slate-100 text-slate-700 border-slate-200',
-    blue: 'bg-blue-50 text-[#1D4ED8] border-blue-200',
-    amber: 'bg-amber-50 text-amber-800 border-amber-200',
-    green: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    red: 'bg-red-50 text-red-700 border-red-200',
+    neutral: 'bg-[#F3F3F1] text-[#3F3F3F] border-[#E5E5E2]',
+    outline: 'bg-white text-[#181818] border-[#D4D4D0]',
+    solid: 'bg-[#181818] text-white border-[#181818]',
   }
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${tones[tone]}`}
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${tones[tone]}`}
     >
       {children}
     </span>
@@ -66,12 +64,12 @@ export function Input({
 }: React.InputHTMLAttributes<HTMLInputElement> & { label?: string; error?: string }) {
   return (
     <label className="block space-y-1.5">
-      {label && <span className="text-xs font-medium text-slate-700">{label}</span>}
+      {label && <span className="text-xs font-medium text-[#3F3F3F]">{label}</span>}
       <input
-        className={`w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-[#111827] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-blue-100 ${className}`}
+        className={`w-full rounded-xl border border-[#D4D4D0] bg-white px-3.5 py-2 text-sm text-[#181818] placeholder:text-[#9A9A95] focus:border-[#181818] focus:outline-none focus:ring-2 focus:ring-[#181818]/10 ${className}`}
         {...props}
       />
-      {error && <span className="text-xs text-red-600">{error}</span>}
+      {error && <span className="text-xs font-medium text-[#181818] underline">{error}</span>}
     </label>
   )
 }
@@ -86,10 +84,10 @@ export function PageHeader({
   action?: React.ReactNode
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-[#111827]">{title}</h1>
-        <p className="mt-1 text-sm text-slate-600">{subtitle}</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-[#181818]">{title}</h1>
+        <p className="mt-1 text-sm text-[#666660]">{subtitle}</p>
       </div>
       {action}
     </div>

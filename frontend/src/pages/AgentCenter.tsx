@@ -9,10 +9,42 @@ import { Trend } from "./DashboardPage";
 
 const runs = "/api/v1/agents/runs";
 const titles: Record<string, string> = {
-  agents: "AI Agent Center",
-  forecasting: "Cost Forecasting",
+  agents: "Analysis Agents",
+  forecasting: "Forecasting",
   recommendations: "Recommendations",
 };
+const AGENT_CATALOG = [
+  {
+    key: "billing",
+    name: "Billing Intelligence Agent",
+    role: "Analyzes daily spend, top services, and unusual cost spikes.",
+  },
+  {
+    key: "resource",
+    name: "Resource Monitoring Agent",
+    role: "Inspects CPU, memory, network, storage, and idle volumes.",
+  },
+  {
+    key: "forecast",
+    name: "Cost Forecasting Agent",
+    role: "Projects monthly spend and evaluates budget overrun risk.",
+  },
+  {
+    key: "optimization",
+    name: "Optimization Intelligence Agent",
+    role: "Identifies rightsizing, scheduling, and storage savings.",
+  },
+  {
+    key: "coordinator",
+    name: "Cloud Coordinator Agent",
+    role: "Combines all findings into a single prioritized summary.",
+  },
+  {
+    key: "approval_gate",
+    name: "Approval & Execution Gate Agent",
+    role: "Blocks automatic changes until an explicit human approval is recorded.",
+  },
+];
 const money = (s: string) =>
   Number(s).toLocaleString("en-US", { style: "currency", currency: "USD" });
 const readable = (s: string) => s.replaceAll("_", " ");
@@ -74,9 +106,9 @@ type Advice = {
     storage_gb?: number;
   };
 };
-const field = "border rounded-md bg-white p-2 max-w-full text-sm";
+const field = "border border-[#D4D4D0] rounded-full bg-white px-3.5 py-2 max-w-full text-sm text-[#181818]";
 const link =
-  "text-blue-700 inline-flex items-center gap-1 font-medium hover:underline";
+  "text-[#181818] inline-flex items-center gap-1 font-medium underline underline-offset-4 hover:text-[#525252]";
 const errorText = (e: Error) => e.message;
 
 export function AgentCenter({ view }: { view: string }) {
@@ -205,31 +237,18 @@ function Account({ account, view }: { account: string; view: string }) {
           <span>{history ? "No analysis yet" : "Loading history…"}</span>
         )}
         {hasRole("analyst") ? (
-          <div className="flex flex-wrap items-center gap-4">
-            <label className="text-xs">
-              <input
-                type="checkbox"
-                checked={groq}
-                onChange={(e) => setGroq(e.target.checked)}
-                disabled={!history?.groq_enabled || busy}
-              />{" "}
-              {history?.groq_enabled
-                ? "Ask Groq for a review question · topics only"
-                : "Groq disabled · Python only"}
-            </label>
-            <Button onClick={start} disabled={busy || !history}>
-              <Play size={15} />
-              {busy ? "Analyzing…" : "Run analysis"}
-            </Button>
-          </div>
+          <Button onClick={start} disabled={busy || !history}>
+            <Play size={15} />
+            {busy ? "Running agents…" : "Run analysis"}
+          </Button>
         ) : (
           <span>Read only</span>
         )}
       </Card>
       {error && (
-        <p role="alert" className="text-red-700">
+        <p role="alert">
           {error}{" "}
-          <Link className={link} to="/connections">
+          <Link className={link} to="/cloud-accounts">
             Cloud accounts
           </Link>
         </p>
@@ -300,28 +319,38 @@ function Results({
       {view === "agents" ? (
         <>
           <Card className="p-5">
-            <h2 className="font-semibold mb-3">Completed agents</h2>
-            <div className="grid sm:grid-cols-3 xl:grid-cols-5 gap-3">
-              {tasks.map((t) => (
-                <div className="rounded-md bg-slate-50 p-3" key={t.agent}>
-                  <div className="capitalize flex gap-2 items-center font-medium">
-                    <CircleCheck size={16} className="text-emerald-600" />
-                    {t.agent}
+            <h2 className="font-semibold mb-3 text-[#181818]">
+              Active agents ({AGENT_CATALOG.length})
+            </h2>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {AGENT_CATALOG.map((agent) => {
+                const match = tasks.find((t) =>
+                  t.agent.toLowerCase().includes(agent.key.split("_")[0]),
+                );
+                return (
+                  <div
+                    className="rounded-xl border border-[#E5E5E2] bg-[#F6F6F4] p-4"
+                    key={agent.key}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-medium text-[#181818]">
+                        <CircleCheck size={16} className="shrink-0 text-[#181818]" />
+                        <span>{agent.name}</span>
+                      </div>
+                    </div>
+                    <p className="mt-1.5 text-xs text-[#666660] leading-relaxed">
+                      {agent.role}
+                    </p>
+                    <div className="mt-2.5 text-[11px] font-medium text-[#3F3F3F]">
+                      {match
+                        ? `${match.mode} · ${match.latency_ms} ms`
+                        : "Enforced on approval step"}
+                    </div>
                   </div>
-                  <div className="mt-1 text-xs text-slate-500">
-                    {t.mode} · {t.latency_ms} ms
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
-            <p className="mt-5 text-blue-800 font-medium">{r.brief.question}</p>
-            <p className="text-xs mt-1">
-              {r.brief.source === "groq"
-                ? "Groq review question"
-                : r.brief.reason === "disabled"
-                  ? "Python review question"
-                  : "Groq unavailable or response rejected · Python fallback"}
-            </p>
+            <p className="mt-5 text-[#181818] font-medium">{r.brief.question}</p>
           </Card>
           <div className="grid lg:grid-cols-2 gap-4">
             <Card className="p-5 space-y-3">
@@ -331,7 +360,7 @@ function Results({
                 Previous week {money(b.prior_week)}
               </p>
               {b.budget_exceeded && (
-                <p className="text-amber-800">
+                <p className="rounded-lg border border-[#181818] bg-[#F6F6F4] px-3 py-2 text-xs font-medium text-[#181818]">
                   This account exceeded the organization budget.
                 </p>
               )}
@@ -342,7 +371,7 @@ function Results({
                 <p key={a.day}>
                   {a.day} · {money(a.actual)} vs {money(a.baseline)} weekday
                   baseline{" "}
-                  <strong className="text-amber-700">
+                  <strong className="text-[#181818]">
                     +{money(a.increase)}
                   </strong>
                 </p>
@@ -426,7 +455,7 @@ function Results({
                         : item.status}
                     </span>
                   </h2>
-                  <strong className="text-emerald-700">
+                  <strong className="text-[#181818]">
                     {money(item.estimate)} / month
                   </strong>
                 </div>

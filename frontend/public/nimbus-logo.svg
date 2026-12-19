@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" role="img" aria-label="Nimbus logo">
+  <rect width="40" height="40" rx="20" fill="#181818"/>
+  <path d="M13.5 25.5h13.2a4.8 4.8 0 0 0 .7-9.55A6.75 6.75 0 0 0 14.3 14.2a4.5 4.5 0 0 0-.8 11.3Z" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M15.5 21.5h9" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" opacity="0.65"/>
+</svg>

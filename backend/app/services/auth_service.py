@@ -23,6 +23,7 @@ from app.core.security import (
 )
 from app.models.entities import MfaFactor, Organization, User, UserSession
 from app.services.audit_service import record_audit_event
+from app.services import portal_store
 from app.services.authz_service import AuthPrincipal
 
 DUMMY = hash_password(generate_opaque_token())
@@ -100,6 +101,17 @@ async def register_organization(payload) -> None:
             await audit(db, user, "org.registered")
     except IntegrityError:
         return
+    portal_store.upsert_user_record(
+        user_id=str(user.id),
+        org_id=str(org),
+        org_name=payload.organization_name,
+        org_slug=payload.organization_slug,
+        email=user.email,
+        full_name=user.full_name,
+        role=user.role,
+        is_active=True,
+        mfa_enabled=False,
+    )
     deliver(user, raw)
 
 

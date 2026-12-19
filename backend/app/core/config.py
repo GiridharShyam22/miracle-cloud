@@ -52,6 +52,11 @@ class Settings(BaseSettings):
     rate_limit_auth_per_minute: int = 20
     rate_limit_api_per_minute: int = 120
 
+    # Dedicated Admin / Owner Portal identity
+    admin_org_name: str = "Miracle"
+    admin_org_slug: str = "miracle-cloud"
+    admin_email: str = "giridharsyamsamsani@gmail.com"
+
     @field_validator("nimbusiq_encryption_key", mode="after")
     @classmethod
     def ensure_encryption_key(cls, value: str, info) -> str:

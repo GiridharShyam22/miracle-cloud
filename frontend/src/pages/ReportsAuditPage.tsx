@@ -74,7 +74,7 @@ export function ReportsAuditPage() {
       />
 
       {error && (
-        <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">
+        <div role="alert">
           {error}
         </div>
       )}
@@ -101,8 +101,8 @@ export function ReportsAuditPage() {
 
       <Card className="mb-6 overflow-hidden">
         <div className="flex items-center gap-2 border-b border-slate-200 px-6 py-4">
-          <FileText className="h-4 w-4 text-[#1D4ED8]" />
-          <h2 className="text-sm font-semibold text-[#111827]">
+          <FileText className="h-4 w-4 text-[#181818]" />
+          <h2 className="text-sm font-semibold text-[#181818]">
             Private Reports ({reports.length})
           </h2>
         </div>
@@ -130,7 +130,7 @@ export function ReportsAuditPage() {
                     <td className="px-6 py-3">
                       <Badge
                         tone={
-                          rep.data_source === "aws_live" ? "green" : "amber"
+                          rep.data_source === "aws_live" ? "solid" : "neutral"
                         }
                       >
                         {rep.data_source}
@@ -143,14 +143,14 @@ export function ReportsAuditPage() {
                       <div className="inline-flex items-center gap-3">
                         <a
                           href={api.downloadReportUrl(rep.id)}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[#1D4ED8] hover:underline"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#181818] hover:underline"
                         >
                           <Download className="h-3.5 w-3.5" /> Download
                         </a>
                         {hasRole("org_admin") && (
                           <button
                             onClick={() => void handleDelete(rep.id)}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:underline"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-[#525252] hover:text-[#181818] hover:underline"
                           >
                             <Trash2 className="h-3.5 w-3.5" /> Delete
                           </button>
@@ -168,12 +168,12 @@ export function ReportsAuditPage() {
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-[#1D4ED8]" />
-            <h2 className="text-sm font-semibold text-[#111827]">
+            <ShieldCheck className="h-4 w-4 text-[#181818]" />
+            <h2 className="text-sm font-semibold text-[#181818]">
               Immutable Audit Logs
             </h2>
           </div>
-          <Badge tone="blue">Append-Only (UPDATE/DELETE Revoked)</Badge>
+          <Badge tone="neutral">Append-Only (UPDATE/DELETE Revoked)</Badge>
         </div>
         {!hasRole("org_admin") ? (
           <div className="p-6 text-sm text-slate-500">

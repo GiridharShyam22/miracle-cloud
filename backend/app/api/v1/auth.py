@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, Request, Response
+from sqlalchemy import select
 
 from app.api.deps import (
     clear_session_cookies,
@@ -7,6 +8,9 @@ from app.api.deps import (
     get_current_principal,
     set_session_cookies,
 )
+from app.core.config import get_settings
+from app.core.database import tenant_session
+from app.models.entities import Organization
 from app.schemas.dto import (
     AuthUserResponse,
     ForgotRequest,
@@ -16,12 +20,52 @@ from app.schemas.dto import (
     TokenRequest,
 )
 from app.services import auth_service as auth
+from app.services import portal_store
 from app.services.authz_service import AuthPrincipal
 
 router = APIRouter(
     prefix="/auth",
     tags=["Authentication"],
 )
+
+
+async def _auth_response(
+    p: AuthPrincipal, csrf: str | None = None
+) -> AuthUserResponse:
+    settings = get_settings()
+    org_name = ""
+    org_slug = ""
+    async with tenant_session(p.org_id) as db:
+        org = await db.scalar(select(Organization).where(Organization.id == p.org_id))
+        if org is not None:
+            org_name = org.name
+            org_slug = org.slug
+    is_admin = org_slug.lower() == settings.admin_org_slug.lower() and (
+        p.email.lower() == settings.admin_email.lower()
+        or p.role in ("owner", "org_admin")
+    )
+    if csrf is not None:
+        portal_store.upsert_user_record(
+            user_id=str(p.user_id),
+            org_id=str(p.org_id),
+            org_name=org_name,
+            org_slug=org_slug,
+            email=p.email,
+            full_name=p.full_name,
+            role=p.role,
+            is_active=True,
+            mfa_enabled=p.mfa_enabled,
+        )
+    updates = {
+        "org_name": org_name,
+        "org_slug": org_slug,
+        "is_portal_admin": is_admin,
+    }
+    if csrf is not None:
+        updates["csrf_token"] = csrf
+    return AuthUserResponse.model_validate(p, from_attributes=True).model_copy(
+        update=updates
+    )
 
 
 @router.post(
@@ -65,14 +109,12 @@ async def login(
 ) -> AuthUserResponse:
     p, token, csrf = await auth.authenticate_user(payload, client_ip(request))
     set_session_cookies(response, token, csrf)
-    return AuthUserResponse.model_validate(p, from_attributes=True).model_copy(
-        update={"csrf_token": csrf}
-    )
+    return await _auth_response(p, csrf=csrf)
 
 
 @router.get("/me")
 async def me(p: AuthPrincipal = Depends(get_current_principal)) -> AuthUserResponse:
-    return AuthUserResponse.model_validate(p, from_attributes=True)
+    return await _auth_response(p)
 
 
 @router.post("/logout", status_code=204)

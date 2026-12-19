@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Link, useNavigate } from "react-router-dom";
+import { Brand } from "../components/Brand";
 import { Card, Button, Input } from "../components/ui/primitives";
 import { api, changeSession, request } from "../services/api";
 const flows: Record<string, [string, string]> = {
@@ -45,11 +46,15 @@ export function AuthPage({ mode }: { mode: string }) {
         setUri("");
         return;
       }
-      await request("/api/v1/auth/" + mode, {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
-      if (login) changeSession("/dashboard");
+      const res = await request<{ is_portal_admin?: boolean } | undefined>(
+        "/api/v1/auth/" + mode,
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        },
+      );
+      if (login)
+        changeSession(res?.is_portal_admin ? "/admin/users" : "/dashboard");
       else
         navigate(
           signup ? "/verify-email" : forgot ? "/reset-password" : "/login",
@@ -58,16 +63,16 @@ export function AuthPage({ mode }: { mode: string }) {
     });
   }
   return (
-    <main className="grid place-content-center min-h-screen px-4 py-10 text-sm">
-      <Link className="text-center font-bold text-xl mb-5" to="/">
-        Nimbus<span className="text-blue-700">IQ</span>
-      </Link>
-      <Card className="w-[min(410px,90vw)] p-7 space-y-5">
+    <main className="grid place-content-center min-h-screen bg-[#F6F6F4] px-4 py-10 text-sm text-[#181818]">
+      <div className="mb-6 flex justify-center">
+        <Brand to="/" size={32} />
+      </div>
+      <Card className="w-[min(420px,90vw)] p-7 space-y-5">
         <h1 className="font-bold tracking-tight text-2xl">
           {mfa ? "Account security" : flows[mode][0]}
         </h1>
         {error && (
-          <p className="text-red-700" role="alert">
+          <p role="alert">
             {error}
           </p>
         )}
@@ -197,15 +202,15 @@ export function AuthPage({ mode }: { mode: string }) {
                 {flows[mode][1]}
               </Button>
             </form>
-            <div className="flex gap-3 flex-wrap text-xs text-blue-700">
+            <div className="flex gap-4 flex-wrap text-xs text-[#525252]">
               {login ? (
                 <>
-                  <Link to="/forgot-password">Forgot password?</Link>
-                  <Link to="/accept-invite">Join by invitation</Link>
-                  <Link to="/register">Create workspace</Link>
+                  <Link className="hover:text-[#181818] underline-offset-4 hover:underline" to="/forgot-password">Forgot password?</Link>
+                  <Link className="hover:text-[#181818] underline-offset-4 hover:underline" to="/accept-invite">Join by invitation</Link>
+                  <Link className="hover:text-[#181818] underline-offset-4 hover:underline" to="/register">Create workspace</Link>
                 </>
               ) : (
-                <Link to="/login">Back to sign in</Link>
+                <Link className="hover:text-[#181818] underline-offset-4 hover:underline" to="/login">Back to sign in</Link>
               )}
             </div>
           </>

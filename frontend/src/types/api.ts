@@ -9,6 +9,61 @@ export interface AuthUser {
   mfa_enabled: boolean
   mfa_verified: boolean
   csrf_token?: string | null
+  org_name?: string
+  org_slug?: string
+  is_portal_admin?: boolean
+}
+
+export interface PortalUserRecord {
+  user_id: string
+  org_id: string
+  org_name: string
+  org_slug: string
+  email: string
+  full_name: string
+  role: string
+  is_active: boolean
+  mfa_enabled: boolean
+  last_login_at: string
+  created_at: string
+  updated_at: string
+}
+
+export interface PortalReportRecord {
+  id: string
+  org_id: string
+  org_name: string
+  org_slug: string
+  created_by_email: string
+  created_by_name: string
+  title: string
+  data_source: string
+  created_at: string
+}
+
+export interface PortalRequestRecord {
+  id: string
+  org_id: string
+  org_name: string
+  org_slug: string
+  user_id: string
+  user_email: string
+  user_name: string
+  provider: 'aws' | 'azure' | 'gcp' | 'oci' | 'other'
+  request_type: 'cloud_integration' | 'report_access' | 'support'
+  account_ref: string
+  details: string
+  status: 'pending' | 'reviewed' | 'approved' | 'rejected'
+  admin_note: string
+  created_at: string
+  updated_at: string
+}
+
+export interface AdminOverviewResponse {
+  organization: { name: string; slug: string }
+  users: PortalUserRecord[]
+  reports: PortalReportRecord[]
+  requests: PortalRequestRecord[]
 }
 
 export interface Organization {

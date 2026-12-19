@@ -7,8 +7,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import authorize, client_ip, get_tenant_db
 from app.core.storage import private_storage
-from app.models.entities import Report
+from app.models.entities import Organization, Report
 from app.schemas.dto import ReportCreateRequest, ReportResponse
+from app.services import portal_store
 from app.services.audit_service import record_audit_event
 from app.services.authz_service import AuthPrincipal
 
@@ -65,6 +66,20 @@ async def create_report(
     )
     db.add(report)
     await db.flush()
+    org = await db.scalar(
+        select(Organization).where(Organization.id == principal.org_id)
+    )
+    portal_store.record_report_metadata(
+        report_id=str(report.id),
+        org_id=str(principal.org_id),
+        org_name=org.name if org else "",
+        org_slug=org.slug if org else "",
+        created_by_email=principal.email,
+        created_by_name=principal.full_name,
+        title=report.title,
+        data_source=report.data_source,
+        created_at=report.created_at.isoformat(),
+    )
     await record_audit_event(
         db,
         org_id=principal.org_id,
@@ -135,6 +150,7 @@ async def delete_report(
     storage_key = report.storage_key
     await db.delete(report)
     private_storage.delete(principal.org_id, storage_key)
+    portal_store.remove_report_metadata(str(report_id))
     await record_audit_event(
         db,
         org_id=principal.org_id,

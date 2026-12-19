@@ -77,7 +77,7 @@ export function CloudAccountsPage() {
       {!accounts.length && !busy && <p>No accounts yet.</p>}
       {accounts.map((a) => (
         <Card key={a.id} className="my-3 p-5 flex flex-wrap gap-4 items-center">
-          <Cloud className="text-blue-700" />
+          <Cloud className="text-[#181818]" strokeWidth={1.75} />
           <div className="mr-auto">
             <h3 className="font-semibold">{a.name}</h3>
             <p className="text-sm text-slate-500">
@@ -89,7 +89,7 @@ export function CloudAccountsPage() {
           </div>
           {a.last_synced_at && (
             <Link
-              className="text-blue-700 text-sm"
+              className="text-[#181818] text-sm font-medium underline underline-offset-4"
               to={"/billing?account=" + a.id}
             >
               View billing

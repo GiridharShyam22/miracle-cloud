@@ -52,6 +52,9 @@ class AuthUserResponse(BaseModel):
     mfa_enabled: bool
     mfa_verified: bool
     csrf_token: str | None = None
+    org_name: str = ""
+    org_slug: str = ""
+    is_portal_admin: bool = False
 
 
 class MfaSetupResponse(BaseModel):

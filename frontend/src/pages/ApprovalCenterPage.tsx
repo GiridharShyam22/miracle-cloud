@@ -111,22 +111,22 @@ function Queue({ run }: { run: string }) {
           </select>
         }
       />
-      <div className="flex flex-wrap gap-4 text-blue-700">
-        {run && <Link to="/approvals">Show all runs</Link>}
-        <Link to="/executions">View execution history →</Link>
+      <div className="flex flex-wrap gap-4 text-[#181818]">
+        {run && <Link className="underline underline-offset-4" to="/approvals">Show all runs</Link>}
+        <Link className="underline underline-offset-4" to="/executions">View execution history →</Link>
       </div>
       {!admin && (
-        <p>
+        <p className="text-[#666660]">
           Read only. An administrator with MFA must approve and run simulations.
         </p>
       )}
       {error && (
-        <p role="alert" className="text-red-700">
+        <p role="alert">
           {error}
         </p>
       )}
       {message && (
-        <p role="status" className="bg-blue-50 text-blue-800 rounded-lg p-4">
+        <p role="status">
           {message}
         </p>
       )}
@@ -134,8 +134,8 @@ function Queue({ run }: { run: string }) {
       {items?.length === 0 && (
         <Card className="p-6">
           No matching recommendations.{" "}
-          <Link className="text-blue-700" to="/agents">
-            Open AI Agent Center
+          <Link className="font-medium text-[#181818] underline underline-offset-4" to="/agents">
+            Open Analysis Center
           </Link>
         </Card>
       )}
@@ -152,17 +152,17 @@ function Queue({ run }: { run: string }) {
           <Card
             key={row.id}
             className={
-              "p-5 space-y-3 " + (selected ? "ring-2 ring-blue-500" : "")
+              "p-5 space-y-3 " + (selected ? "ring-2 ring-[#181818]" : "")
             }
           >
             <div className="flex flex-wrap gap-2 items-center">
-              <h2 className="font-semibold text-base text-slate-900 mr-auto">
+              <h2 className="font-semibold text-base text-[#181818] mr-auto">
                 {operations[row.action_type] || row.title}
               </h2>
-              <Badge tone={row.risk_level === "high" ? "red" : "amber"}>
+              <Badge tone="neutral">
                 {row.risk_level} risk
               </Badge>
-              <Badge tone={row.status === "executed" ? "green" : "blue"}>
+              <Badge tone={row.status === "executed" ? "solid" : "neutral"}>
                 {pending ? "Pending review" : row.status}
               </Badge>
             </div>
@@ -182,7 +182,7 @@ function Queue({ run }: { run: string }) {
                 Estimated savings {money(row.estimated_monthly_savings_usd)}/mo
               </span>
               {row.verified_monthly_savings_usd != null && (
-                <strong className="text-emerald-700">
+                <strong className="text-[#181818]">
                   Verified simulation {money(row.verified_monthly_savings_usd)}
                   /mo
                 </strong>

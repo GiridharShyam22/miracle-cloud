@@ -39,15 +39,15 @@ export function ExecutionHistoryPage() {
       />
 
       {error && (
-        <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">
+        <div role="alert">
           {error}
         </div>
       )}
 
       <Card className="overflow-hidden">
-        <div className="flex items-center gap-2 border-b border-slate-200 px-6 py-4">
-          <History className="h-4 w-4 text-[#1D4ED8]" />
-          <h2 className="text-sm font-semibold text-[#111827]">
+        <div className="flex items-center gap-2 border-b border-[#E5E5E2] px-6 py-4">
+          <History className="h-4 w-4 text-[#181818]" />
+          <h2 className="text-sm font-semibold text-[#181818]">
             Recorded simulations
           </h2>
         </div>
@@ -81,10 +81,10 @@ export function ExecutionHistoryPage() {
                       {ex.pre_check_result?.resource_external_id}
                     </td>
                     <td className="px-6 py-3">
-                      <Badge tone="amber">{ex.mode}</Badge>
+                      <Badge tone="neutral">{ex.mode}</Badge>
                     </td>
                     <td className="px-6 py-3">
-                      <Badge tone={ex.status === "verified" ? "green" : "red"}>
+                      <Badge tone={ex.status === "verified" ? "solid" : "neutral"}>
                         {ex.status}
                       </Badge>
                     </td>
@@ -101,7 +101,7 @@ export function ExecutionHistoryPage() {
                         </div>
                       )}
                     </td>
-                    <td className="px-6 py-3 text-xs font-semibold text-emerald-700">
+                    <td className="px-6 py-3 text-xs font-semibold text-[#181818]">
                       {ex.verification_result?.verified_monthly_savings_usd !==
                       undefined
                         ? `$${ex.verification_result.verified_monthly_savings_usd.toFixed(2)}/mo`

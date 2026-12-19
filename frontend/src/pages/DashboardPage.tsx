@@ -88,59 +88,29 @@ function AccountPicker({ accounts }: { accounts: CloudAccount[] }) {
     </select>
   );
 }
-function Glossary() {
-  const [text, set] = useState(""),
-    [busy, setBusy] = useState(false);
-  async function explain(topic: string) {
-    setBusy(true);
-    try {
-      const r = await request<{ explanation: string; source: string }>(
-        "/api/v1/assistant/explain",
-        { method: "POST", body: JSON.stringify({ topic }) },
-      );
-      set(
-        r.explanation + " · " + (r.source === "local" ? "Local guide" : "Groq"),
-      );
-    } catch (e) {
-      set((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Card className="mt-5 p-5">
-      <h3 className="font-semibold">Cost glossary</h3>
-      <p className="text-sm my-3 text-slate-500">
-        If enabled, Groq receives only the selected definition.
-      </p>
-      <div className="flex gap-2 flex-wrap">
-        {["Budget", "Savings", "Forecast"].map((name) => (
-          <Button
-            disabled={busy}
-            variant="outline"
-            key={name}
-            onClick={() => explain(name.toLowerCase())}
-          >
-            {name}
-          </Button>
-        ))}
-      </div>
-      {text && <p role="status">{text}</p>}
-    </Card>
-  );
-}
 function Empty() {
   return (
     <Card className="p-9 text-center">
-      <Cloud className="mx-auto text-blue-600 mb-4" />
-      <h2 className="font-semibold">Waiting for billing data</h2>
-      <p className="text-sm my-3 text-slate-500">
-        An administrator can sync a simulated AWS account to populate this
-        workspace.
+      <Cloud className="mx-auto text-[#181818] mb-4" strokeWidth={1.75} />
+      <h2 className="font-semibold text-[#181818]">No cloud data yet</h2>
+      <p className="text-sm my-3 text-[#666660] max-w-md mx-auto">
+        Start by choosing your cloud provider to see exactly what inputs our
+        agents need, or add a simulated AWS account to run the workflow now.
       </p>
-      <Link className="text-sm font-semibold text-blue-700" to="/connections">
-        View cloud accounts →
-      </Link>
+      <div className="flex flex-wrap items-center justify-center gap-3 mt-4">
+        <Link
+          className="rounded-full bg-[#181818] px-4 py-2 text-sm font-medium text-white hover:bg-[#2E2E2E]"
+          to="/setup-guides"
+        >
+          Connect a cloud
+        </Link>
+        <Link
+          className="rounded-full border border-[#D4D4D0] bg-white px-4 py-2 text-sm font-medium text-[#181818] hover:bg-[#F6F6F4]"
+          to="/cloud-accounts"
+        >
+          Open cloud accounts
+        </Link>
+      </div>
     </Card>
   );
 }
@@ -178,10 +148,50 @@ export function DashboardPage({ billing = false }: { billing?: boolean }) {
     (a) =>
       a.last_synced_at?.slice(0, 10) !== new Date().toISOString().slice(0, 10),
   );
+  const activeStep =
+    synced.length === 0
+      ? 1
+      : !sim || (sim.pending === 0 && sim.approved === 0 && sim.executed === 0)
+        ? 2
+        : sim.pending > 0 || sim.approved > 0
+          ? 3
+          : 4;
+  const workflowStages = [
+    {
+      step: 1,
+      title: "Connect",
+      detail: synced.length
+        ? `${synced.length} account${synced.length === 1 ? "" : "s"} synced`
+        : "Sync an account",
+      to: "/cloud-accounts",
+    },
+    {
+      step: 2,
+      title: "Analyze",
+      detail: data?.resources ? `${data.resources} resources` : "Run analysis",
+      to: "/agents",
+    },
+    {
+      step: 3,
+      title: "Approve",
+      detail: sim
+        ? `${sim.pending} pending · ${sim.approved} approved`
+        : "Review decisions",
+      to: "/approvals",
+    },
+    {
+      step: 4,
+      title: "Execute",
+      detail: sim
+        ? `${sim.executed} verified · ${usd(sim.verified_usd)}/mo`
+        : "Track history",
+      to: "/executions",
+    },
+  ];
   return (
     <>
       <PageHeader
-        title={billing ? "Billing Intelligence" : org?.name || "Overview"}
+        title={billing ? "Billing" : org?.name || "Overview"}
         subtitle="Simulated AWS spend · USD · Complete UTC days"
         action={
           <div className="flex flex-wrap gap-2">
@@ -200,27 +210,66 @@ export function DashboardPage({ billing = false }: { billing?: boolean }) {
           </div>
         }
       />
+      {!billing && (
+        <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {workflowStages.map((stage) => {
+            const isCurrent = stage.step === activeStep;
+            const isDone = stage.step < activeStep;
+            return (
+              <Link
+                key={stage.step}
+                to={stage.to}
+                className={`group rounded-2xl border p-4 transition-colors ${
+                  isCurrent
+                    ? "border-[#181818] bg-[#181818] text-white"
+                    : "border-[#E5E5E2] bg-white text-[#181818] hover:border-[#181818]"
+                }`}
+              >
+                <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider">
+                  <span className={isCurrent ? "text-[#C4C4BF]" : "text-[#737373]"}>
+                    Step {stage.step} {isDone ? "· Done" : isCurrent ? "· Next" : ""}
+                  </span>
+                  <ArrowRight
+                    size={14}
+                    className={isCurrent ? "text-white" : "text-[#737373] group-hover:text-[#181818]"}
+                  />
+                </div>
+                <div className="mt-2 text-base font-semibold">{stage.title}</div>
+                <div className={`mt-0.5 text-xs ${isCurrent ? "text-[#D4D4D0]" : "text-[#666660]"}`}>
+                  {stage.detail}
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      )}
       {error ? (
         <p role="alert">{error}</p>
       ) : !data ? (
-        <p>Loading…</p>
+        <p className="text-sm text-[#666660]">Loading…</p>
       ) : (
         <>
           {simError && <p role="alert">{simError}</p>}
           {sim && (
-            <Card className="p-4 mb-4 flex flex-wrap gap-4 items-center text-sm">
+            <Card className="p-5 mb-5 flex flex-wrap gap-4 items-center text-sm">
               <div className="mr-auto">
-                <p className="text-slate-600 text-xs">
+                <p className="text-[#666660] text-xs">
                   Verified simulated savings / month
                 </p>
-                <strong className="text-emerald-700 text-xl">
+                <strong className="text-[#181818] text-2xl tracking-tight">
                   {usd(sim.verified_usd)}
                 </strong>
               </div>
-              <Link className="text-blue-700 hover:underline" to="/approvals">
+              <Link
+                className="rounded-full border border-[#D4D4D0] bg-[#F6F6F4] px-3.5 py-1.5 text-xs font-medium text-[#181818] hover:bg-[#ECECE8]"
+                to="/approvals"
+              >
                 {sim.pending} pending · {sim.approved} approved
               </Link>
-              <Link className="text-blue-700 hover:underline" to="/executions">
+              <Link
+                className="rounded-full border border-[#D4D4D0] bg-white px-3.5 py-1.5 text-xs font-medium text-[#181818] hover:bg-[#F6F6F4]"
+                to="/executions"
+              >
                 {sim.executed} verified · {sim.blocked} blocked · {sim.failed}{" "}
                 failed
               </Link>
@@ -257,11 +306,11 @@ export function DashboardPage({ billing = false }: { billing?: boolean }) {
                   },
             ].map(({ label, value, icon: Icon }) => (
               <Card key={label} className="p-5">
-                <div className="flex gap-2 items-center text-sm font-medium text-slate-500">
-                  <Icon size={17} className="text-blue-600" />
+                <div className="flex gap-2 items-center text-xs font-medium text-[#666660]">
+                  <Icon size={15} className="text-[#181818]" strokeWidth={1.75} />
                   {label}
                 </div>
-                <strong className="block mt-3 text-2xl tracking-tight">
+                <strong className="block mt-3 text-2xl font-semibold tracking-tight text-[#181818]">
                   {value}
                 </strong>
               </Card>
@@ -273,8 +322,8 @@ export function DashboardPage({ billing = false }: { billing?: boolean }) {
             <>
               <div className="grid lg:grid-cols-5 gap-4">
                 <Card className="p-5 lg:col-span-3 min-w-0">
-                  <h2 className="font-semibold">Daily spend</h2>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <h2 className="font-semibold text-[#181818]">Daily spend</h2>
+                  <p className="mt-1 text-xs text-[#666660]">
                     {data.daily[0].date} — {last.date} · Latest{" "}
                     {usd(last.cost_usd)}
                   </p>
@@ -287,24 +336,24 @@ export function DashboardPage({ billing = false }: { billing?: boolean }) {
                   />
                 </Card>
                 <Card className="p-5 lg:col-span-2">
-                  <h2 className="font-semibold">Spend by service</h2>
+                  <h2 className="font-semibold text-[#181818]">Spend by service</h2>
                   {data.services.map((s, i) => (
                     <div key={s.service} className="mt-5 text-sm">
                       <div className="flex justify-between mb-2">
-                        <span>{s.service}</span>
-                        <strong>{usd(s.cost_usd)}</strong>
+                        <span className="text-[#3F3F3F]">{s.service}</span>
+                        <strong className="text-[#181818]">{usd(s.cost_usd)}</strong>
                       </div>
-                      <div className="h-2 rounded bg-slate-100">
+                      <div className="h-2 rounded-full bg-[#F3F3F1]">
                         <div
-                          className="h-full rounded"
+                          className="h-full rounded-full"
                           style={{
                             background: [
-                              "#2563eb",
-                              "#0891b2",
-                              "#7c3aed",
-                              "#0d9488",
-                              "#d97706",
-                            ][i],
+                              "#181818",
+                              "#404040",
+                              "#6B6B68",
+                              "#9A9A95",
+                              "#C4C4BF",
+                            ][i % 5],
                             width:
                               (100 * Number(s.cost_usd)) /
                                 Number(data.total_usd) +
@@ -317,7 +366,7 @@ export function DashboardPage({ billing = false }: { billing?: boolean }) {
                 </Card>
               </div>
               <Link
-                className="flex items-center gap-2 mt-5 font-semibold text-sm text-blue-700"
+                className="inline-flex items-center gap-2 mt-5 font-semibold text-sm text-[#181818] underline-offset-4 hover:underline"
                 to={"/resources?" + search}
               >
                 Explore resources <ArrowRight size={16} />
@@ -326,7 +375,6 @@ export function DashboardPage({ billing = false }: { billing?: boolean }) {
           )}
         </>
       )}
-      {admin && !billing && <Glossary />}
     </>
   );
 }
@@ -456,12 +504,12 @@ export function Resources() {
                   <tr
                     key={r.id}
                     className={
-                      "border-t " + (selected.id === r.id ? "bg-blue-50" : "")
+                      "border-t border-[#E5E5E2] " + (selected.id === r.id ? "bg-[#F3F3F1]" : "")
                     }
                   >
                     <td className="p-4">
                       <button
-                        className="text-blue-700 font-semibold"
+                        className="text-[#181818] font-semibold underline-offset-4 hover:underline"
                         onClick={() => setTarget(r.id)}
                       >
                         {r.tags.Name}
