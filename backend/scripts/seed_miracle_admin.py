@@ -31,7 +31,9 @@ async def main() -> None:
     org_name = os.environ.get("ADMIN_ORG_NAME", settings.admin_org_name)
     org_slug = os.environ.get("ADMIN_ORG_SLUG", settings.admin_org_slug)
     email = os.environ.get("ADMIN_EMAIL", settings.admin_email).lower()
-    password = os.environ.get("ADMIN_PASSWORD", "GiridharShyam@1234")
+    password = os.environ.get("ADMIN_PASSWORD", "").strip()
+    if not password:
+        raise SystemExit("ADMIN_PASSWORD environment variable must be set.")
     full_name = os.environ.get("ADMIN_FULL_NAME", "Miracle Owner")
 
     try:

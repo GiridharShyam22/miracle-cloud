@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, Check, Copy } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import { Link } from "react-router-dom";
 import { CloudLogo } from "../components/CloudLogos";
 import { Button, Card, Input, PageHeader } from "../components/ui/primitives";
@@ -21,7 +21,10 @@ interface CloudGuide {
   shortName: string;
   availability: string;
   summary: string;
-  requiredInputs: string[];
+  requiredDetails: { label: string; example: string; purpose: string }[];
+  visibilityNote: string;
+  refLabel: string;
+  refPlaceholder: string;
   steps: CloudStep[];
 }
 
@@ -30,27 +33,37 @@ const CLOUD_GUIDES: CloudGuide[] = [
     id: "aws",
     name: "Amazon Web Services",
     shortName: "AWS",
-    availability: "Simulation ready · Live onboarding supported",
+    availability: "Supported",
     summary:
-      "Grant read-only Cost Explorer, EC2/EBS inventory, and CloudWatch metrics access so all six Nimbus agents can analyze spend and forecast costs.",
-    requiredInputs: [
-      "12-digit AWS Account ID",
-      "Read-only IAM Role ARN (no write or delete permissions)",
-      "Cost and Usage Report (CUR) or Cost Explorer enabled",
-      "CloudWatch metrics history (minimum 30 days recommended)",
+      "You never need to share your AWS password or permanent access keys. Collect your 12-digit Account ID and create a read-only IAM Role so Nimbus can inspect billing, inventory, and metrics safely.",
+    requiredDetails: [
+      {
+        label: "12-digit AWS Account ID",
+        example: "123456789012",
+        purpose: "Identifies which AWS account owns the spend and resources.",
+      },
+      {
+        label: "Read-only IAM Role ARN",
+        example: "arn:aws:iam::123456789012:role/NimbusInspectorRole",
+        purpose: "Grants temporary, read-only access with zero write or delete rights.",
+      },
     ],
+    visibilityNote:
+      "Open Billing and Cost Management → Cost Explorer and confirm it is enabled. EC2 and EBS CloudWatch metrics are collected automatically.",
+    refLabel: "AWS Account ID",
+    refPlaceholder: "123456789012",
     steps: [
       {
-        title: "Enable Cost Explorer & Cost and Usage Reports",
-        where: "AWS Console → Billing and Cost Management",
+        title: "Copy your 12-digit AWS Account ID",
+        where: "AWS Management Console → Top-right account menu",
         description:
-          "Open Billing preferences and activate Cost Explorer. Create a daily Cost and Usage Report (CUR) export in Parquet or CSV format stored in a dedicated S3 bucket so Nimbus can inspect 90 days of daily service spend.",
+          "Sign in to the AWS Management Console, click your account name in the top-right corner, and copy the 12-digit number next to Account ID.",
       },
       {
         title: "Create a read-only IAM policy",
-        where: "AWS Console → IAM → Policies → Create policy",
+        where: "AWS Console → IAM → Policies → Create policy → JSON tab",
         description:
-          "Switch to the JSON tab and paste the least-privilege read-only policy below. Name it NimbusReadOnlyAccess.",
+          "Paste the least-privilege policy below, click Next, name it NimbusReadOnlyAccess, and click Create policy.",
         snippet: `{
   "Version": "2012-10-17",
   "Statement": [
@@ -70,16 +83,16 @@ const CLOUD_GUIDES: CloudGuide[] = [
 }`,
       },
       {
-        title: "Create an IAM Role for Nimbus",
+        title: "Create the IAM Role and attach the policy",
         where: "AWS Console → IAM → Roles → Create role",
         description:
-          "Choose Trusted entity type: AWS account, attach the NimbusReadOnlyAccess policy, and name the role NimbusInspectorRole. Copy the Role ARN shown after creation.",
+          "Choose Trusted entity type: AWS account. Attach NimbusReadOnlyAccess, name the role NimbusInspectorRole, and click Create role.",
       },
       {
-        title: "Collect your Account ID & submit or sync",
-        where: "AWS Console → Top-right account menu",
+        title: "Copy the Role ARN and submit below",
+        where: "AWS Console → IAM → Roles → NimbusInspectorRole",
         description:
-          "Copy your 12-digit AWS Account ID. You can test immediately using Simulation mode in Cloud Accounts, or send the Account ID and Role ARN in the request form below for live onboarding.",
+          "Open the newly created role and copy the ARN shown at the top. Paste your 12-digit Account ID in the form below and note the Role ARN in the details box. Once the Admin approves, your account is automatically added and synced for all 6 agents.",
       },
     ],
   },
@@ -87,33 +100,43 @@ const CLOUD_GUIDES: CloudGuide[] = [
     id: "azure",
     name: "Microsoft Azure",
     shortName: "Azure",
-    availability: "Onboarding via request",
+    availability: "Supported via request",
     summary:
-      "Provide read-only Cost Management and Monitor metrics access using a dedicated Microsoft Entra ID Service Principal.",
-    requiredInputs: [
-      "Azure Tenant ID and Subscription ID",
-      "App Registration (Client ID)",
-      "Cost Management Reader role assignment",
-      "Monitoring Reader role assignment",
+      "You never need to share your Azure login password. Collect your Subscription ID and register a read-only Microsoft Entra ID app with Cost Management Reader and Monitoring Reader roles.",
+    requiredDetails: [
+      {
+        label: "Subscription ID & Tenant ID",
+        example: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+        purpose: "Identifies your Azure directory and billing subscription.",
+      },
+      {
+        label: "App Registration (Client ID)",
+        example: "nimbus-cost-reader client ID",
+        purpose: "Read-only service identity assigned Cost & Monitoring Reader roles.",
+      },
     ],
+    visibilityNote:
+      "Open Cost Management + Billing → Exports and enable a daily amortized cost export so Nimbus can read historical service spend and Azure Monitor metrics.",
+    refLabel: "Azure Subscription ID",
+    refPlaceholder: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
     steps: [
       {
-        title: "Locate your Tenant ID and Subscription ID",
-        where: "Azure Portal → Subscriptions",
+        title: "Copy your Subscription ID and Tenant ID",
+        where: "Azure Portal → Subscriptions → Overview",
         description:
-          "Select the subscription running your workloads and copy both the Subscription ID and Directory (Tenant) ID from the Overview page.",
+          "Open Subscriptions, select the subscription running your workloads, and copy both the Subscription ID and Directory (Tenant) ID from the Overview page.",
       },
       {
         title: "Register a read-only application",
-        where: "Azure Portal → Microsoft Entra ID → App registrations",
+        where: "Azure Portal → Microsoft Entra ID → App registrations → New registration",
         description:
-          "Click New registration, name it nimbus-cost-reader, and copy the Application (Client) ID once created.",
+          "Name the registration nimbus-cost-reader, leave redirect URIs blank, click Register, and copy the Application (Client) ID.",
       },
       {
         title: "Assign read-only Cost & Monitoring roles",
-        where: "Azure Portal → Subscription → Access control (IAM)",
+        where: "Azure Portal → Subscription → Access control (IAM) — or Azure CLI",
         description:
-          "Assign the built-in Reader, Cost Management Reader, and Monitoring Reader roles to nimbus-cost-reader using the portal or Azure CLI:",
+          "Assign Cost Management Reader and Monitoring Reader to nimbus-cost-reader at the subscription scope:",
         snippet: `az role assignment create \\
   --assignee "<CLIENT_ID>" \\
   --role "Cost Management Reader" \\
@@ -125,10 +148,10 @@ az role assignment create \\
   --scope "/subscriptions/<SUBSCRIPTION_ID>"`,
       },
       {
-        title: "Enable Cost Export and submit your reference",
+        title: "Enable Cost Export and submit below",
         where: "Azure Portal → Cost Management → Exports",
         description:
-          "Create a daily amortized cost export if you want historical cost data beyond 90 days. Then submit your Subscription ID and Tenant ID using the request form below.",
+          "Create a daily export if you need long-term history. Paste your Subscription ID below and include your Tenant ID and Client ID in the details box. Once approved, your workspace is automatically provisioned and synced for all 6 agents.",
       },
     ],
   },
@@ -136,46 +159,60 @@ az role assignment create \\
     id: "gcp",
     name: "Google Cloud Platform",
     shortName: "GCP",
-    availability: "Onboarding via request",
+    availability: "Supported via request",
     summary:
-      "Connect your GCP billing account and project metrics using a read-only Service Account and BigQuery billing export.",
-    requiredInputs: [
-      "GCP Project ID",
-      "Cloud Billing Export BigQuery dataset ID",
-      "Read-only Service Account email",
-      "Monitoring Viewer & Billing Viewer IAM roles",
+      "Never share personal Google credentials or Owner keys. Enable Cloud Billing export to BigQuery and create a read-only Service Account with viewer permissions only.",
+    requiredDetails: [
+      {
+        label: "GCP Project ID",
+        example: "my-production-project",
+        purpose: "Identifies the GCP project containing your compute and storage resources.",
+      },
+      {
+        label: "BigQuery Dataset & Service Account Email",
+        example: "nimbus-reader@my-project.iam.gserviceaccount.com",
+        purpose: "Provides read-only access to billing export tables and monitoring metrics.",
+      },
     ],
+    visibilityNote:
+      "Open Billing → Billing export and turn on both Standard usage cost and Detailed usage cost exports into a dedicated BigQuery dataset (e.g., nimbus_billing).",
+    refLabel: "GCP Project ID",
+    refPlaceholder: "my-production-project",
     steps: [
+      {
+        title: "Copy your GCP Project ID",
+        where: "GCP Console → Top project selector",
+        description:
+          "Click the project dropdown in the top bar and copy the ID column (not the display name) for the project you want analyzed.",
+      },
       {
         title: "Enable Cloud Billing export to BigQuery",
         where: "GCP Console → Billing → Billing export",
         description:
-          "Create a dedicated BigQuery dataset (for example nimbus_billing) and enable both Standard usage cost and Detailed usage cost exports.",
+          "Create a BigQuery dataset named nimbus_billing and enable both Standard usage cost and Detailed usage cost exports.",
       },
       {
-        title: "Create a read-only Service Account",
-        where: "GCP Console → IAM & Admin → Service Accounts",
+        title: "Create a read-only Service Account and bind roles",
+        where: "GCP Console → IAM & Admin → Service Accounts / Cloud Shell",
         description:
-          "Create a service account named nimbus-reader with no owner or editor permissions.",
-      },
-      {
-        title: "Grant least-privilege IAM roles",
-        where: "GCP Console → Cloud Shell or IAM",
-        description:
-          "Grant Billing Viewer, BigQuery Data Viewer (on the export dataset), and Monitoring Viewer:",
+          "Create a service account named nimbus-reader with no Editor/Owner roles, then grant read-only viewer permissions:",
         snippet: `gcloud projects add-iam-policy-binding <PROJECT_ID> \\
   --member="serviceAccount:nimbus-reader@<PROJECT_ID>.iam.gserviceaccount.com" \\
   --role="roles/monitoring.viewer"
 
 gcloud projects add-iam-policy-binding <PROJECT_ID> \\
   --member="serviceAccount:nimbus-reader@<PROJECT_ID>.iam.gserviceaccount.com" \\
-  --role="roles/compute.viewer"`,
+  --role="roles/compute.viewer"
+
+gcloud projects add-iam-policy-binding <PROJECT_ID> \\
+  --member="serviceAccount:nimbus-reader@<PROJECT_ID>.iam.gserviceaccount.com" \\
+  --role="roles/bigquery.dataViewer"`,
       },
       {
-        title: "Submit your Project ID and dataset name",
+        title: "Submit your Project ID and dataset name below",
         where: "Nimbus → Request form below",
         description:
-          "Paste your GCP Project ID and BigQuery dataset name into the integration request form so the Admin can enable ingestion for your workspace.",
+          "Enter your GCP Project ID in the reference field and include the BigQuery dataset name and service account email in the details box. After Admin approval, your workspace is automatically provisioned and synced for all 6 agents.",
       },
     ],
   },
@@ -183,37 +220,53 @@ gcloud projects add-iam-policy-binding <PROJECT_ID> \\
     id: "oci",
     name: "Oracle Cloud Infrastructure",
     shortName: "OCI",
-    availability: "Onboarding via request",
+    availability: "Supported via request",
     summary:
-      "Allow read-only inspection of compartments, compute instances, block volumes, and usage reports in OCI.",
-    requiredInputs: [
-      "Tenancy OCID",
-      "Compartment OCID",
-      "Read-only IAM group and policy",
-      "Usage report bucket name",
-    ],
-    steps: [
+      "Use a read-only IAM group and policy scoped to your tenancy so Nimbus can inspect usage reports, compute instances, block volumes, and metrics without modification rights.",
+    requiredDetails: [
       {
-        title: "Locate your Tenancy and Compartment OCIDs",
-        where: "OCI Console → Profile → Tenancy",
-        description:
-          "Copy the Tenancy OCID and the OCID of each compartment containing compute, database, or storage resources you want Nimbus to analyze.",
+        label: "Tenancy OCID",
+        example: "ocid1.tenancy.oc1..aaaa...",
+        purpose: "Identifies your OCI tenancy containing usage reports and compartments.",
       },
       {
-        title: "Create a read-only policy",
-        where: "OCI Console → Identity & Security → Policies",
+        label: "Compartment OCID & Policy Name",
+        example: "nimbus-readers-policy",
+        purpose: "Defines read-only access to usage reports, instances, volumes, and metrics.",
+      },
+    ],
+    visibilityNote:
+      "Open Governance & Administration → Cost Analysis and verify usage reporting is active for the compartments you want analyzed.",
+    refLabel: "OCI Tenancy OCID",
+    refPlaceholder: "ocid1.tenancy.oc1..",
+    steps: [
+      {
+        title: "Copy your Tenancy OCID",
+        where: "OCI Console → Profile menu → Tenancy",
         description:
-          "Create a group named nimbus-readers and add a policy granting read-only access to usage reports, compute, and monitoring metrics:",
+          "Open your Tenancy details page and click Copy next to the OCID field. Also note the OCIDs of the specific compartments running your workloads.",
+      },
+      {
+        title: "Create a read-only IAM group",
+        where: "OCI Console → Identity & Security → Groups → Create group",
+        description:
+          "Create a group named nimbus-readers. Do not attach Administrator or write-level policies to this group.",
+      },
+      {
+        title: "Add a read-only policy",
+        where: "OCI Console → Identity & Security → Policies → Create policy",
+        description:
+          "Name the policy nimbus-readers-policy and add the four read/inspect statements below:",
         snippet: `Allow group nimbus-readers to read usage-reports in tenancy
 Allow group nimbus-readers to inspect instances in tenancy
 Allow group nimbus-readers to read metrics in tenancy
 Allow group nimbus-readers to inspect volumes in tenancy`,
       },
       {
-        title: "Submit your Tenancy OCID",
+        title: "Submit your Tenancy OCID below",
         where: "Nimbus → Request form below",
         description:
-          "Share your Tenancy OCID and target compartment names via the integration request form below.",
+          "Paste your Tenancy OCID in the reference field and list the target compartment names in the details box. Once the Admin approves, your account is automatically provisioned and synced for all 6 agents.",
       },
     ],
   },
@@ -267,7 +320,7 @@ export function CloudSetupGuidePage() {
       setAccountRef("");
       setDetails("");
       setMessage(
-        `Request submitted for ${selected.shortName}. You can track its status below.`,
+        `Request submitted for ${selected.shortName}. Once approved by the admin, your account will be automatically added and synced.`,
       );
     } catch (err) {
       setError((err as Error).message);
@@ -280,16 +333,7 @@ export function CloudSetupGuidePage() {
     <div className="space-y-6">
       <PageHeader
         title="Connect a cloud"
-        subtitle="Select your cloud provider to see the exact inputs our agents need and step-by-step instructions to collect them safely."
-        action={
-          <Link
-            to="/cloud-accounts"
-            className="inline-flex items-center gap-2 rounded-full border border-[#D4D4D0] bg-white px-4 py-2 text-sm font-medium text-[#181818] hover:bg-[#F6F6F4]"
-          >
-            Open Cloud Accounts
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        }
+        subtitle="Select your cloud provider to follow the exact steps inside your cloud console to prepare read-only inputs for all 6 agents."
       />
 
       {/* Eligible Clouds Grid */}
@@ -340,33 +384,29 @@ export function CloudSetupGuidePage() {
             </h2>
             <p className="mt-1 text-sm text-[#666660]">{selected.summary}</p>
           </div>
-          {selected.id === "aws" && (
-            <Link
-              to="/cloud-accounts"
-              className="inline-flex items-center gap-2 rounded-full bg-[#181818] px-4 py-2 text-xs font-medium text-white hover:bg-[#2E2E2E]"
-            >
-              Use AWS Simulation now
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          )}
         </div>
 
-        {/* Inputs Required */}
+        {/* Exact Required Details */}
         <div>
           <h3 className="text-sm font-semibold text-[#181818]">
-            Inputs needed by Nimbus agents
+            Two required details for the 6 agents
           </h3>
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {selected.requiredInputs.map((item) => (
-              <li
-                key={item}
-                className="flex items-start gap-2.5 rounded-xl border border-[#E5E5E2] bg-[#F6F6F4] px-3.5 py-2.5 text-xs text-[#3F3F3F]"
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {selected.requiredDetails.map((item, idx) => (
+              <div
+                key={item.label}
+                className="rounded-xl border border-[#E5E5E2] bg-[#F6F6F4] p-4"
               >
-                <span className="mt-0.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[#181818]" />
-                <span>{item}</span>
-              </li>
+                <div className="text-xs font-semibold text-[#181818]">
+                  Detail {idx + 1}: {item.label}
+                </div>
+                <div className="mt-1 font-mono text-[11px] text-[#3F3F3F]">
+                  {item.example}
+                </div>
+                <p className="mt-1.5 text-xs text-[#666660]">{item.purpose}</p>
+              </div>
             ))}
-          </ul>
+          </div>
         </div>
 
         {/* Step-by-step Instructions */}
@@ -403,7 +443,9 @@ export function CloudSetupGuidePage() {
                             <span>Configuration snippet</span>
                             <button
                               type="button"
-                              onClick={() => void handleCopy(snippetKey, step.snippet!)}
+                              onClick={() =>
+                                void handleCopy(snippetKey, step.snippet!)
+                              }
                               className="inline-flex items-center gap-1 text-[#181818] hover:underline"
                             >
                               {copiedKey === snippetKey ? (
@@ -431,17 +473,26 @@ export function CloudSetupGuidePage() {
             })}
           </ol>
         </div>
+
+        {/* Billing & Metrics visibility check */}
+        <div className="rounded-xl border border-[#E5E5E2] bg-[#F6F6F4] px-4 py-3 text-xs text-[#3F3F3F]">
+          <strong className="text-[#181818]">
+            Billing &amp; metrics check:
+          </strong>{" "}
+          {selected.visibilityNote}
+        </div>
       </Card>
 
       {/* Request Integration Form */}
       <Card className="p-6 space-y-4">
         <div>
           <h3 className="text-base font-semibold text-[#181818]">
-            Submit {selected.shortName} integration request
+            Submit {selected.shortName} details for approval
           </h3>
           <p className="mt-1 text-xs text-[#666660]">
-            Do not paste secret keys or passwords. Share only non-sensitive
-            account/project references and read-only role names.
+            Do not paste passwords or secret keys. Once the admin approves your
+            request, your account is automatically added and synced so you can
+            run all 6 agents immediately.
           </p>
         </div>
 
@@ -450,37 +501,31 @@ export function CloudSetupGuidePage() {
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           <Input
-            label={`${selected.shortName} account / project / subscription reference`}
-            placeholder={
-              selected.id === "aws"
-                ? "123456789012"
-                : selected.id === "azure"
-                  ? "subscription-id"
-                  : selected.id === "gcp"
-                    ? "my-gcp-project-id"
-                    : "ocid1.tenancy.oc1..."
-            }
+            label={selected.refLabel}
+            placeholder={selected.refPlaceholder}
             value={accountRef}
             onChange={(e) => setAccountRef(e.target.value)}
+            required
+            minLength={3}
             maxLength={160}
           />
           <label className="block space-y-1.5">
             <span className="text-xs font-medium text-[#3F3F3F]">
-              What would you like to analyze?
+              Role ARN / Client ID / Dataset &amp; notes
             </span>
             <textarea
               required
               minLength={5}
               maxLength={2000}
               rows={3}
-              placeholder="Example: Read-only IAM role created, Cost Explorer enabled, looking for compute and storage optimization reports."
+              placeholder={`Paste your second required ${selected.shortName} detail (e.g., read-only Role ARN, Client ID, or Service Account email) and any notes.`}
               value={details}
               onChange={(e) => setDetails(e.target.value)}
               className="w-full rounded-xl border border-[#D4D4D0] bg-white px-3.5 py-2 text-sm text-[#181818] placeholder:text-[#9A9A95] focus:border-[#181818] focus:outline-none focus:ring-2 focus:ring-[#181818]/10"
             />
           </label>
           <Button type="submit" disabled={submitting}>
-            {submitting ? "Submitting…" : "Send request to admin"}
+            {submitting ? "Submitting…" : "Submit for approval"}
           </Button>
         </form>
       </Card>
@@ -505,13 +550,23 @@ export function CloudSetupGuidePage() {
                   <div className="text-xs text-[#666660]">{r.details}</div>
                   {r.admin_note && (
                     <div className="mt-1 text-xs text-[#3F3F3F]">
-                      Admin note: {r.admin_note}
+                      {r.admin_note}
                     </div>
                   )}
                 </div>
-                <span className="rounded-full border border-[#D4D4D0] bg-[#F6F6F4] px-2.5 py-0.5 text-[11px] font-medium capitalize text-[#181818]">
-                  {r.status}
-                </span>
+                <div className="flex items-center gap-3">
+                  <span className="rounded-full border border-[#D4D4D0] bg-[#F6F6F4] px-2.5 py-0.5 text-[11px] font-medium capitalize text-[#181818]">
+                    {r.status}
+                  </span>
+                  {r.status === "approved" && (
+                    <Link
+                      to="/agents"
+                      className="text-xs font-medium text-[#181818] underline underline-offset-4"
+                    >
+                      Open agents
+                    </Link>
+                  )}
+                </div>
               </div>
             ))}
           </div>

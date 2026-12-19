@@ -37,3 +37,11 @@ services:
         value: "true"
       - key: GROQ_ENABLE_HELP
         value: "true"
+      - key: ADMIN_ORG_NAME
+        value: Miracle
+      - key: ADMIN_ORG_SLUG
+        value: miracle-cloud
+      - key: ADMIN_EMAIL
+        value: giridharsyamsamsani@gmail.com
+      - key: ADMIN_PASSWORD
+        sync: false

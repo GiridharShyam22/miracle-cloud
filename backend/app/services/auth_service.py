@@ -100,7 +100,10 @@ async def register_organization(payload) -> None:
             await db.flush()
             await audit(db, user, "org.registered")
     except IntegrityError:
-        return
+        raise HTTPException(
+            status_code=409,
+            detail="Organization slug is already taken. Please choose a different organization slug.",
+        ) from None
     portal_store.upsert_user_record(
         user_id=str(user.id),
         org_id=str(org),

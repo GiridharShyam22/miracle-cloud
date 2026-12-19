@@ -1,6 +1,7 @@
 """Endpoints for User Portal integration requests and dedicated Miracle Admin Portal."""
 
 from typing import Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import Field
@@ -9,9 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_principal, get_tenant_db
 from app.core.config import get_settings
-from app.models.entities import Organization, Report, User
+from app.core.database import tenant_session
+from app.models.entities import CloudAccount, Organization, Report, User
 from app.schemas.dto import StrictModel
-from app.services import portal_store
+from app.services import cloud_data, portal_store
 from app.services.authz_service import AuthPrincipal
 
 router = APIRouter(tags=["Portal"])
@@ -147,11 +149,82 @@ async def update_request(
 ):
     _, org_slug = await _org_info(db, principal)
     _require_portal_admin(org_slug, principal)
+
+    all_requests = portal_store.list_request_records()
+    target = next((r for r in all_requests if r.get("id") == request_id), None)
+    if target is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Request not found"
+        )
+
+    admin_note = payload.admin_note.strip()
+    provisioned_account_id: str | None = None
+    synced_resources: int | None = None
+
+    if (
+        payload.status == "approved"
+        and target.get("request_type") == "cloud_integration"
+        and target.get("org_id")
+    ):
+        target_org_id = UUID(target["org_id"])
+        target_user_id = (
+            UUID(target["user_id"]) if target.get("user_id") else principal.user_id
+        )
+        raw_ref = (target.get("account_ref") or "").strip()
+        provider_label = str(target.get("provider") or "aws").upper()
+        account_ref = raw_ref[:128] if len(raw_ref) >= 3 else f"{provider_label.lower()}-{request_id[:8]}"
+        account_name = f"{provider_label} Account"
+
+        async with tenant_session(target_org_id) as target_db:
+            acc = await target_db.scalar(
+                select(CloudAccount).where(
+                    CloudAccount.org_id == target_org_id,
+                    CloudAccount.account_ref == account_ref,
+                    CloudAccount.mode == "simulation",
+                    CloudAccount.provider == "aws",
+                )
+            )
+            if acc is None:
+                acc = CloudAccount(
+                    org_id=target_org_id,
+                    provider="aws",
+                    name=account_name,
+                    account_ref=account_ref,
+                    mode="simulation",
+                )
+                target_db.add(acc)
+                await target_db.flush()
+
+            sync_actor = AuthPrincipal(
+                session_id=principal.session_id,
+                org_id=target_org_id,
+                user_id=target_user_id,
+                email=str(target.get("user_email") or principal.email),
+                full_name=str(target.get("user_name") or principal.full_name),
+                role="owner",
+                mfa_enabled=True,
+                mfa_verified=True,
+                csrf_token_hash=principal.csrf_token_hash,
+            )
+            sync_summary = await cloud_data.sync(target_db, sync_actor, acc.id)
+            provisioned_account_id = str(acc.id)
+            synced_resources = int(sync_summary.get("resources", 0))
+            if not admin_note:
+                admin_note = (
+                    f"Approved and synced ({synced_resources} resources ready for analysis)."
+                )
+
     updated = portal_store.update_request_status(
-        request_id, payload.status, payload.admin_note.strip()
+        request_id, payload.status, admin_note
     )
     if updated is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Request not found"
         )
+    if provisioned_account_id:
+        return {
+            **updated,
+            "provisioned_account_id": provisioned_account_id,
+            "synced_resources": synced_resources,
+        }
     return updated

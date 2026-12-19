@@ -1,166 +1,269 @@
 import {
+  Activity,
   ArrowRight,
-  ChartNoAxesCombined,
   CheckSquare,
   Cloud,
-  Database,
-  History,
-  Layers3,
+  LineChart,
+  Lock,
   Play,
-  Server,
   ShieldCheck,
-  Wallet,
 } from "lucide-react";
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Brand } from "../components/Brand";
-import { Trend } from "./DashboardPage";
+import { CloudLogo } from "../components/CloudLogos";
 
-const sample = [
-  320, 378, 345, 425, 465, 420, 476, 510, 460, 418, 385, 431, 440, 392, 350,
-  382, 335, 310, 365, 398, 379, 414, 384, 351, 370, 317, 285, 328, 302, 270,
+const SUPPORTED_CLOUDS: {
+  id: "aws" | "azure" | "gcp" | "oci";
+  name: string;
+  label: string;
+  detail: string;
+}[] = [
+  {
+    id: "aws",
+    name: "AWS",
+    label: "Amazon Web Services",
+    detail: "Cost Explorer, EC2, EBS, CloudWatch",
+  },
+  {
+    id: "azure",
+    name: "AZURE",
+    label: "Microsoft Azure",
+    detail: "Cost Management Reader, Azure Monitor",
+  },
+  {
+    id: "gcp",
+    name: "GCP",
+    label: "Google Cloud Platform",
+    detail: "BigQuery Billing Export, Monitoring",
+  },
+  {
+    id: "oci",
+    name: "OCI",
+    label: "Oracle Cloud Infrastructure",
+    detail: "Usage Reports, Compute, Volumes",
+  },
 ];
 
-const workflowSteps = [
+const METRICS = [
+  { value: "6", label: "Specialized FinOps agents" },
+  { value: "4", label: "Eligible cloud providers" },
+  { value: "90+", label: "Days of cost & usage history" },
+  { value: "100%", label: "Read-only access model" },
+];
+
+const PROCESS_STEPS = [
   {
     step: "01",
     icon: Cloud,
     title: "Connect",
-    text: "Register a simulated AWS account and sync 90 days of billing and 30 days of metrics.",
+    text: "Pick your cloud provider and follow step-by-step console guides to gather read-only inputs safely.",
   },
   {
     step: "02",
-    icon: ChartNoAxesCombined,
+    icon: LineChart,
     title: "Analyze",
-    text: "Inspect spending trends, forecasts, and ranked cost-reduction opportunities.",
+    text: "Six coordinated agents inspect billing records, anomalies, utilization peaks, and monthly forecasts.",
   },
   {
     step: "03",
     icon: CheckSquare,
     title: "Approve",
-    text: "Review evidence, risk level, and impact before recording an admin decision.",
+    text: "Review evidence, estimated monthly savings, and risk level before recording an explicit decision.",
   },
   {
     step: "04",
     icon: Play,
     title: "Execute",
-    text: "Run verified simulations and track every state change in the audit trail.",
+    text: "Apply verified optimization runs and preserve every action in an append-only audit trail.",
+  },
+];
+
+const AGENTS = [
+  {
+    name: "Billing Intelligence Agent",
+    role: "Breaks down daily spend, top services, and unexpected cost spikes.",
+  },
+  {
+    name: "Resource Monitoring Agent",
+    role: "Tracks CPU, memory, network, storage, and idle unattached volumes.",
+  },
+  {
+    name: "Cost Forecasting Agent",
+    role: "Projects month-end spend and evaluates budget overrun risk.",
+  },
+  {
+    name: "Optimization Intelligence Agent",
+    role: "Ranks rightsizing, off-hours scheduling, and storage archival options.",
+  },
+  {
+    name: "Cloud Coordinator Agent",
+    role: "Merges specialist outputs into one clear, prioritized report.",
+  },
+  {
+    name: "Approval & Execution Gate Agent",
+    role: "Blocks automatic changes until explicit human approval is recorded.",
   },
 ];
 
 export function LandingPage() {
-  const [days, setDays] = useState(30);
-  const rows = sample.slice(-days).map((amount, i) => ({
-    day: "2026-11-" + String(31 - days + i).padStart(2, "0"),
-    amount,
-  }));
-  const total = rows.reduce((s, r) => s + r.amount, 0);
-
   return (
-    <div className="min-h-screen bg-white text-[#181818]">
-      {/* Minimal Top Bar */}
-      <header className="mx-auto flex h-20 max-w-6xl items-center justify-between px-6">
-        <Brand to="/" size={30} />
-        <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-[#525252]">
-          <a href="#workflow" className="hover:text-[#181818] transition-colors">
+    <div className="min-h-screen bg-[#FBF9F6] text-[#141312] selection:bg-[#A6896E]/25">
+      {/* Navigation */}
+      <header className="mx-auto flex h-20 max-w-7xl items-center justify-between px-6 lg:px-10">
+        <Brand to="/" size={28} />
+
+        <nav className="hidden items-center gap-9 text-sm font-medium text-[#5E5A55] md:flex">
+          <a href="#process" className="transition-colors hover:text-[#141312]">
             Process
           </a>
-          <a href="#preview" className="hover:text-[#181818] transition-colors">
-            Overview
+          <a href="#clouds" className="transition-colors hover:text-[#141312]">
+            Clouds
           </a>
-          <a href="#security" className="hover:text-[#181818] transition-colors">
+          <a href="#agents" className="transition-colors hover:text-[#141312]">
+            Agents
+          </a>
+          <a href="#security" className="transition-colors hover:text-[#141312]">
             Security
           </a>
-          <a href="#faq" className="hover:text-[#181818] transition-colors">
-            FAQ
-          </a>
         </nav>
+
         <div className="flex items-center gap-4 text-sm font-medium">
           <Link
             to="/login"
-            className="text-[#525252] hover:text-[#181818] transition-colors"
+            className="text-[#5E5A55] transition-colors hover:text-[#141312]"
           >
-            Log In
+            Sign in
           </Link>
           <Link
             to="/register"
-            className="inline-flex items-center gap-2 rounded-full bg-[#181818] px-5 py-2.5 text-white hover:bg-[#2E2E2E] transition-colors"
+            className="inline-flex items-center gap-2 rounded-full bg-[#141312] px-5 py-2.5 text-sm font-medium text-[#FBF9F6] transition-colors hover:bg-[#2A2826]"
           >
-            Sign Up <ArrowRight size={15} />
+            Get started
           </Link>
         </div>
       </header>
 
       <main>
-        {/* Hero */}
-        <section className="mx-auto max-w-4xl px-6 pt-20 pb-16 text-center">
-          <h1 className="text-5xl sm:text-6xl md:text-7xl font-bold tracking-tight leading-[1.06] text-[#181818]">
-            Cloud costs,
-            <br />
-            structured clearly.
-          </h1>
-          <p className="mx-auto mt-6 max-w-xl text-base sm:text-lg text-[#666660] leading-relaxed">
-            Connect simulated AWS accounts, analyze spending and resource
-            usage, approve changes, and verify savings in one planned flow.
-          </p>
-          <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              to="/register"
-              className="inline-flex items-center gap-2 rounded-full bg-[#181818] px-7 py-3 text-sm font-semibold text-white hover:bg-[#2E2E2E] transition-colors"
-            >
-              Get Started <ArrowRight size={16} />
-            </Link>
-            <a
-              href="#workflow"
-              className="inline-flex items-center gap-2 rounded-full border border-[#D4D4D0] bg-white px-7 py-3 text-sm font-semibold text-[#181818] hover:bg-[#F6F6F4] transition-colors"
-            >
-              See the workflow
-            </a>
+        {/* Asymmetric Editorial Hero */}
+        <section className="mx-auto max-w-7xl px-6 pt-8 pb-12 lg:px-10 lg:pt-12 lg:pb-14">
+          <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-8">
+            {/* Left Copy Column */}
+            <div className="lg:col-span-6">
+              <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#9A7E64]">
+                Connect &nbsp;/&nbsp; Analyze &nbsp;/&nbsp; Optimize
+              </p>
+
+              <h1 className="mt-5 text-4xl font-semibold leading-[1.06] tracking-[-0.03em] text-[#141312] sm:text-5xl lg:text-[62px]">
+                Clear control for
+                <span className="block text-[#A6896E]">cloud efficiency</span>
+              </h1>
+
+              <p className="mt-6 max-w-md text-[15px] leading-relaxed text-[#6E6A65] sm:text-base">
+                Connect AWS, Azure, GCP, or Oracle Cloud with step-by-step
+                read-only guides. Let six coordinated agents turn raw spend into
+                verified savings.
+              </p>
+
+              <div className="mt-8 flex flex-wrap items-center gap-3.5">
+                <Link
+                  to="/register"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#141312] px-7 py-3 text-sm font-medium text-[#FBF9F6] transition-colors hover:bg-[#2A2826]"
+                >
+                  Get started
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+                <a
+                  href="#clouds"
+                  className="inline-flex items-center rounded-full border border-[#D8D1C8] bg-transparent px-7 py-3 text-sm font-medium text-[#141312] transition-colors hover:border-[#141312]"
+                >
+                  Explore clouds
+                </a>
+              </div>
+            </div>
+
+            {/* Right Organic Masked Image Column */}
+            <div className="relative flex justify-center lg:col-span-6 lg:justify-end">
+              <div
+                className="relative h-[360px] w-full max-w-[520px] overflow-hidden bg-[#EAE4DC] sm:h-[430px] lg:h-[470px]"
+                style={{
+                  borderRadius: "58% 42% 38% 62% / 44% 52% 48% 56%",
+                }}
+              >
+                <img
+                  src="/nimbus-hero.jpg"
+                  alt="Cloud engineer reviewing infrastructure cost analysis in a calm studio"
+                  className="h-full w-full object-cover object-center"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Subtle Clouds Strip */}
+          <div className="mt-14 flex flex-wrap items-center gap-x-9 gap-y-4 border-t border-[#EAE4DC] pt-7">
+            <span className="text-xs font-medium text-[#9A948D]">
+              Works with
+            </span>
+            {SUPPORTED_CLOUDS.map((cloud) => (
+              <span
+                key={cloud.id}
+                className="text-sm font-semibold tracking-[0.14em] text-[#8C8680]"
+              >
+                {cloud.name}
+              </span>
+            ))}
           </div>
         </section>
 
-        {/* Structured 4-Step Process */}
-        <section id="workflow" className="mx-auto max-w-6xl px-6 py-12">
-          <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-[#737373]">
-                Planned workflow
-              </p>
-              <h2 className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight">
-                Four clear steps from spend to savings
-              </h2>
-            </div>
+        {/* Full-Width Dark Metrics Band */}
+        <section className="w-full bg-[#141312] text-[#FBF9F6]">
+          <div className="mx-auto grid max-w-7xl grid-cols-2 divide-y divide-[#2A2826] px-6 lg:grid-cols-4 lg:divide-x lg:divide-y-0 lg:px-10">
+            {METRICS.map((m) => (
+              <div
+                key={m.label}
+                className="flex flex-col items-center justify-center px-6 py-10 text-center"
+              >
+                <div className="text-3xl font-medium tracking-tight text-[#B89A7E] sm:text-4xl lg:text-[44px]">
+                  {m.value}
+                </div>
+                <div className="mt-2 text-xs text-[#A39D95]">{m.label}</div>
+              </div>
+            ))}
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {workflowSteps.map(({ step, icon: Icon, title, text }, idx) => (
+        </section>
+
+        {/* Process Section */}
+        <section
+          id="process"
+          className="mx-auto max-w-7xl px-6 py-20 lg:px-10 lg:py-24"
+        >
+          <div className="max-w-xl">
+            <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#9A7E64]">
+              Structured workflow
+            </p>
+            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.02em] text-[#141312] sm:text-4xl">
+              Four clear steps from cloud inputs to verified savings
+            </h2>
+          </div>
+
+          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {PROCESS_STEPS.map(({ step, icon: Icon, title, text }) => (
               <div
                 key={step}
-                className={`rounded-2xl border p-6 ${
-                  idx === 2
-                    ? "border-[#181818] bg-[#181818] text-white"
-                    : "border-[#E5E5E2] bg-[#F6F6F4] text-[#181818]"
-                }`}
+                className="rounded-2xl border border-[#E8E2DA] bg-white p-6"
               >
                 <div className="flex items-center justify-between">
-                  <span
-                    className={`text-xs font-semibold tracking-wider ${
-                      idx === 2 ? "text-[#A3A3A0]" : "text-[#737373]"
-                    }`}
-                  >
+                  <span className="text-xs font-medium tracking-widest text-[#9A7E64]">
                     {step}
                   </span>
                   <Icon
-                    size={18}
-                    className={idx === 2 ? "text-white" : "text-[#181818]"}
-                    strokeWidth={1.75}
+                    className="h-[18px] w-[18px] text-[#141312]"
+                    strokeWidth={1.6}
                   />
                 </div>
-                <h3 className="mt-5 text-lg font-semibold">{title}</h3>
-                <p
-                  className={`mt-2 text-sm leading-relaxed ${
-                    idx === 2 ? "text-[#D4D4D0]" : "text-[#666660]"
-                  }`}
-                >
+                <h3 className="mt-6 text-lg font-semibold text-[#141312]">
+                  {title}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#6E6A65]">
                   {text}
                 </p>
               </div>
@@ -168,135 +271,158 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Interactive Overview Preview */}
-        <section id="preview" className="bg-[#F6F6F4] py-16 mt-8 border-y border-[#E5E5E2]">
-          <div className="mx-auto max-w-5xl px-6">
-            <div className="rounded-3xl border border-[#E5E5E2] bg-white p-6 sm:p-8">
-              <div className="flex flex-wrap items-center gap-3 justify-between">
-                <div className="flex items-center gap-3">
-                  <h2 className="text-xl font-semibold tracking-tight">
-                    Cloud overview
-                  </h2>
-                  <span className="rounded-full border border-[#E5E5E2] bg-[#F3F3F1] px-2.5 py-0.5 text-xs font-medium text-[#525252]">
-                    Sample data
-                  </span>
-                </div>
-                <select
-                  aria-label="Sample period"
-                  value={days}
-                  onChange={(e) => setDays(Number(e.target.value))}
+        {/* Eligible Clouds Section */}
+        <section
+          id="clouds"
+          className="border-y border-[#E8E2DA] bg-white py-20 lg:py-24"
+        >
+          <div className="mx-auto max-w-7xl px-6 lg:px-10">
+            <div className="flex flex-wrap items-end justify-between gap-6">
+              <div className="max-w-xl">
+                <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#9A7E64]">
+                  Eligible providers
+                </p>
+                <h2 className="mt-3 text-3xl font-semibold tracking-[-0.02em] text-[#141312] sm:text-4xl">
+                  Guided setup for every major cloud
+                </h2>
+              </div>
+              <Link
+                to="/register"
+                className="inline-flex items-center gap-2 rounded-full border border-[#D8D1C8] px-5 py-2.5 text-sm font-medium text-[#141312] transition-colors hover:border-[#141312]"
+              >
+                View setup guides
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+
+            <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {SUPPORTED_CLOUDS.map((cloud) => (
+                <div
+                  key={cloud.id}
+                  className="rounded-2xl border border-[#E8E2DA] bg-[#FBF9F6] p-6"
                 >
-                  {[30, 14, 7].map((d) => (
-                    <option value={d} key={d}>
-                      Last {d} days
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {[
-                  {
-                    icon: Wallet,
-                    label: "Total spend",
-                    value: "$" + total.toLocaleString("en-US"),
-                  },
-                  {
-                    icon: Database,
-                    label: "Daily average",
-                    value: "$" + (total / days).toFixed(2),
-                  },
-                  { icon: Layers3, label: "AWS services", value: 5 },
-                  { icon: Server, label: "Cloud resources", value: 116 },
-                ].map(({ icon: Icon, label, value }) => (
-                  <article
-                    key={label}
-                    className="rounded-2xl border border-[#E5E5E2] bg-[#F6F6F4] p-4"
-                  >
-                    <span className="flex items-center gap-2 text-xs font-medium text-[#666660]">
-                      <Icon size={15} className="text-[#181818]" />
-                      {label}
-                    </span>
-                    <strong className="mt-3 block text-2xl font-semibold tracking-tight text-[#181818]">
-                      {value}
-                    </strong>
-                  </article>
-                ))}
-              </div>
-
-              <div className="mt-7">
-                <h3 className="text-sm font-semibold text-[#181818]">
-                  Daily spend · November 2026
-                </h3>
-                <Trend rows={rows} label="USD" />
-              </div>
+                  <CloudLogo provider={cloud.id} size={44} />
+                  <h3 className="mt-5 text-base font-semibold text-[#141312]">
+                    {cloud.label}
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#6E6A65]">
+                    {cloud.detail}
+                  </p>
+                </div>
+              ))}
             </div>
           </div>
         </section>
 
-        {/* Principles / Security */}
-        <section id="security" className="mx-auto max-w-6xl px-6 py-20">
-          <div className="grid gap-10 md:grid-cols-3">
-            {[
-              {
-                icon: ShieldCheck,
-                title: "Isolated workspaces",
-                text: "Access is verified against your organization, role, and session.",
-              },
-              {
-                icon: History,
-                title: "Append-only audit trail",
-                text: "Every approval, rejection, and simulation run is recorded permanently.",
-              },
-              {
-                icon: Cloud,
-                title: "Offline simulation",
-                text: "No AWS keys, live cloud access, or unapproved infrastructure changes.",
-              },
-            ].map(({ icon: Icon, title, text }) => (
-              <div key={title} className="space-y-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E5E2] bg-[#F6F6F4]">
-                  <Icon size={18} className="text-[#181818]" strokeWidth={1.75} />
+        {/* Six Agents Section */}
+        <section
+          id="agents"
+          className="mx-auto max-w-7xl px-6 py-20 lg:px-10 lg:py-24"
+        >
+          <div className="max-w-xl">
+            <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#9A7E64]">
+              Multi-agent analysis
+            </p>
+            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.02em] text-[#141312] sm:text-4xl">
+              Six specialized agents working from one shared dataset
+            </h2>
+          </div>
+
+          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {AGENTS.map((agent) => (
+              <div
+                key={agent.name}
+                className="rounded-2xl border border-[#E8E2DA] bg-white p-6"
+              >
+                <div className="flex items-center gap-2.5 text-[#141312]">
+                  <Activity className="h-4 w-4 shrink-0 text-[#A6896E]" />
+                  <h3 className="text-sm font-semibold">{agent.name}</h3>
                 </div>
-                <h3 className="text-lg font-semibold">{title}</h3>
-                <p className="text-sm text-[#666660] leading-relaxed">{text}</p>
+                <p className="mt-2.5 text-sm leading-relaxed text-[#6E6A65]">
+                  {agent.role}
+                </p>
               </div>
             ))}
           </div>
         </section>
 
-        {/* FAQ */}
-        <section id="faq" className="mx-auto max-w-3xl px-6 pb-20">
-          <h2 className="mb-6 text-2xl font-semibold tracking-tight">
-            Frequently asked questions
-          </h2>
-          <div className="divide-y divide-[#E5E5E2] border-y border-[#E5E5E2]">
-            <details className="py-5">
-              <summary className="cursor-pointer text-sm font-semibold text-[#181818]">
-                How do I load data?
-              </summary>
-              <p className="mt-2.5 text-sm text-[#666660] leading-relaxed">
-                Open Cloud accounts, add a fictional account, then select Sync
-                simulation. Organization and cloud administrators can sync.
-              </p>
-            </details>
-            <details className="py-5">
-              <summary className="cursor-pointer text-sm font-semibold text-[#181818]">
-                Do recommendations change anything automatically?
-              </summary>
-              <p className="mt-2.5 text-sm text-[#666660] leading-relaxed">
-                No. Approval and execution are separate steps. An administrator
-                with MFA must explicitly approve and then run each simulation.
-              </p>
-            </details>
+        {/* Security & Governance Section */}
+        <section
+          id="security"
+          className="border-t border-[#E8E2DA] bg-[#141312] py-20 text-[#FBF9F6]"
+        >
+          <div className="mx-auto max-w-7xl px-6 lg:px-10">
+            <div className="grid gap-10 lg:grid-cols-3">
+              {[
+                {
+                  icon: ShieldCheck,
+                  title: "Tenant-isolated workspaces",
+                  text: "Every query is verified against your organization, role, and session under PostgreSQL row-level security.",
+                },
+                {
+                  icon: CheckSquare,
+                  title: "Human approval required",
+                  text: "Recommendations never execute automatically. Approval and execution remain strictly separate steps.",
+                },
+                {
+                  icon: Lock,
+                  title: "Read-only cloud inputs",
+                  text: "No cloud passwords or write permissions are ever required to inspect costs, resources, or forecasts.",
+                },
+              ].map(({ icon: Icon, title, text }) => (
+                <div key={title} className="space-y-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#2A2826] bg-[#1E1C1A]">
+                    <Icon
+                      className="h-[18px] w-[18px] text-[#B89A7E]"
+                      strokeWidth={1.6}
+                    />
+                  </div>
+                  <h3 className="text-base font-semibold text-[#FBF9F6]">
+                    {title}
+                  </h3>
+                  <p className="text-sm leading-relaxed text-[#A39D95]">
+                    {text}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-16 flex flex-wrap items-center justify-between gap-6 border-t border-[#2A2826] pt-10">
+              <div>
+                <h2 className="text-2xl font-semibold tracking-tight text-[#FBF9F6]">
+                  Ready to structure your cloud costs?
+                </h2>
+                <p className="mt-1 text-sm text-[#A39D95]">
+                  Create a workspace and follow the step-by-step cloud setup
+                  guide.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <Link
+                  to="/register"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#B89A7E] px-6 py-2.5 text-sm font-medium text-[#141312] transition-colors hover:bg-[#C9AE94]"
+                >
+                  Create workspace
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link
+                  to="/login"
+                  className="inline-flex items-center rounded-full border border-[#3A3633] px-6 py-2.5 text-sm font-medium text-[#FBF9F6] transition-colors hover:border-[#B89A7E]"
+                >
+                  Sign in
+                </Link>
+              </div>
+            </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-[#E5E5E2] bg-white">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6 text-xs text-[#737373]">
-          <Brand to="/" size={22} />
-          <span>Nimbus · Cloud Cost &amp; Resource Optimization</span>
+      <footer className="border-t border-[#2A2826] bg-[#141312] text-[#A39D95]">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6 text-xs lg:px-10">
+          <span className="font-semibold tracking-wide text-[#FBF9F6]">
+            Nimbus
+          </span>
+          <span>Cloud Cost &amp; Resource Optimization</span>
         </div>
       </footer>
     </div>

@@ -155,10 +155,15 @@ export function AgentCenter({ view }: { view: string }) {
         "Loading accounts…"
       ) : !active ? (
         <Card className="p-6">
-          Sync a simulated AWS account to start.{" "}
-          <Link className={link} to="/connections">
-            Open cloud accounts →
+          No cloud account is synced yet. Submit your cloud details in{" "}
+          <Link className={link} to="/setup-guides">
+            Connect cloud
+          </Link>{" "}
+          or sync directly in{" "}
+          <Link className={link} to="/cloud-accounts">
+            Cloud accounts
           </Link>
+          .
         </Card>
       ) : (
         <Account key={active.id} account={active.id} view={view} />
@@ -171,7 +176,6 @@ function Account({ account, view }: { account: string; view: string }) {
   const { hasRole } = useAuth();
   const [params, setParams] = useSearchParams();
   const [history, setHistory] = useState<History>();
-  const [groq, setGroq] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const mounted = useRef(false);
@@ -204,10 +208,9 @@ function Account({ account, view }: { account: string; view: string }) {
     try {
       const result = await request<{ id: string }>(runs, {
         method: "POST",
-        body: JSON.stringify({ account_id: account, use_groq: groq }),
+        body: JSON.stringify({ account_id: account, use_groq: false }),
       });
       if (!mounted.current) return;
-      setGroq(false);
       setHistory(undefined);
       setParams({ account, run: result.id });
       setReload((x) => x + 1);

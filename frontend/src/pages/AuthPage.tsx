@@ -56,10 +56,7 @@ export function AuthPage({ mode }: { mode: string }) {
       if (login)
         changeSession(res?.is_portal_admin ? "/admin/users" : "/dashboard");
       else
-        navigate(
-          signup ? "/verify-email" : forgot ? "/reset-password" : "/login",
-          { replace: true },
-        );
+        navigate(forgot ? "/reset-password" : "/login", { replace: true });
     });
   }
   return (

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
@@ -100,7 +101,13 @@ def main() -> None:
     alembic_cfg = Config(str(BACKEND_DIR / "alembic.ini"))
     alembic_cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
     command.upgrade(alembic_cfg, "head")
-    print("Render bootstrap complete: role verified and Alembic migrations up to date.")
+    if os.environ.get("ADMIN_PASSWORD", "").strip():
+        subprocess.run(
+            [sys.executable, str(BACKEND_DIR / "scripts" / "seed_miracle_admin.py")],
+            cwd=str(BACKEND_DIR),
+            check=True,
+        )
+    print("Render bootstrap complete: role verified, migrations up to date, and admin seed checked.")
 
 
 if __name__ == "__main__":
