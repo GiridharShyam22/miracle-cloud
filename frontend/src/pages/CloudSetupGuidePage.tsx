@@ -33,37 +33,45 @@ const CLOUD_GUIDES: CloudGuide[] = [
     id: "aws",
     name: "Amazon Web Services",
     shortName: "AWS",
-    availability: "Supported",
+    availability: "Live read-only & simulation ready",
     summary:
-      "You never need to share your AWS password or permanent access keys. Collect your 12-digit Account ID and create a read-only IAM Role so Nimbus can inspect billing, inventory, and metrics safely.",
+      "Connect your real AWS account safely with zero passwords or permanent access keys. Create a read-only cross-account IAM Role trusting Nimbus AWS Account 401811812356 with a unique External ID generated in Cloud Accounts.",
     requiredDetails: [
       {
-        label: "12-digit AWS Account ID",
+        label: "Your 12-digit AWS Account ID",
         example: "123456789012",
-        purpose: "Identifies which AWS account owns the spend and resources.",
+        purpose:
+          "Identifies your AWS account and must match the account ID inside your Role ARN.",
       },
       {
-        label: "Read-only IAM Role ARN",
+        label: "Read-only IAM Role ARN + External ID",
         example: "arn:aws:iam::123456789012:role/NimbusInspectorRole",
-        purpose: "Grants temporary, read-only access with zero write or delete rights.",
+        purpose:
+          "Grants Nimbus short-lived (1 hour), read-only access via STS AssumeRole protected by your unique External ID.",
       },
     ],
     visibilityNote:
-      "Open Billing and Cost Management → Cost Explorer and confirm it is enabled. EC2 and EBS CloudWatch metrics are collected automatically.",
+      "Open Billing and Cost Management → Cost Explorer and confirm it is enabled (console viewing is free). Cost Explorer API calls cost $0.01 per request, so Nimbus automatically limits live syncs to once every 24 hours.",
     refLabel: "AWS Account ID",
     refPlaceholder: "123456789012",
     steps: [
       {
+        title: "Generate your unique External ID & policies in Nimbus",
+        where: "Nimbus → Cloud accounts → Connect live AWS",
+        description:
+          "Open Cloud accounts, switch to the Connect live AWS tab, and click Generate AWS setup. Nimbus generates a unique External ID for your account along with ready-to-copy Trust Policy and Permissions Policy JSON (pre-filled with Nimbus AWS Account ID 401811812356).",
+      },
+      {
         title: "Copy your 12-digit AWS Account ID",
         where: "AWS Management Console → Top-right account menu",
         description:
-          "Sign in to the AWS Management Console, click your account name in the top-right corner, and copy the 12-digit number next to Account ID.",
+          "Sign in to your AWS Console, click your account name in the top-right corner, and copy the 12-digit Account ID (no dashes).",
       },
       {
-        title: "Create a read-only IAM policy",
+        title: "Create the read-only IAM policy (NimbusReadOnlyAccess)",
         where: "AWS Console → IAM → Policies → Create policy → JSON tab",
         description:
-          "Paste the least-privilege policy below, click Next, name it NimbusReadOnlyAccess, and click Create policy.",
+          "Switch to the JSON tab, paste the read-only policy below (covers Cost Explorer, EC2, EBS, RDS, S3, ALB, and CloudWatch with zero write or delete rights), click Next, name it NimbusReadOnlyAccess, and click Create policy.",
         snippet: `{
   "Version": "2012-10-17",
   "Statement": [
@@ -74,6 +82,10 @@ const CLOUD_GUIDES: CloudGuide[] = [
         "ce:GetCostForecast",
         "ec2:DescribeInstances",
         "ec2:DescribeVolumes",
+        "rds:DescribeDBInstances",
+        "s3:ListAllMyBuckets",
+        "elasticloadbalancing:DescribeLoadBalancers",
+        "elasticloadbalancing:DescribeTargetGroups",
         "cloudwatch:GetMetricData",
         "cloudwatch:ListMetrics"
       ],
@@ -83,16 +95,39 @@ const CLOUD_GUIDES: CloudGuide[] = [
 }`,
       },
       {
-        title: "Create the IAM Role and attach the policy",
-        where: "AWS Console → IAM → Roles → Create role",
+        title: "Create the cross-account IAM Role (NimbusInspectorRole)",
+        where: "AWS Console → IAM → Roles → Create role → Custom trust policy",
         description:
-          "Choose Trusted entity type: AWS account. Attach NimbusReadOnlyAccess, name the role NimbusInspectorRole, and click Create role.",
+          "Select Custom trust policy and paste the exact Trust Policy JSON shown in Cloud accounts (or choose AWS account → Another AWS account, enter 401811812356, check Require external ID, and paste your unique External ID). Click Next, attach NimbusReadOnlyAccess, name the role NimbusInspectorRole, and click Create role.",
+        snippet: `{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "AWS": "arn:aws:iam::401811812356:root"
+      },
+      "Action": "sts:AssumeRole",
+      "Condition": {
+        "StringEquals": {
+          "sts:ExternalId": "<YOUR_UNIQUE_EXTERNAL_ID_FROM_NIMBUS>"
+        }
+      }
+    }
+  ]
+}`,
       },
       {
-        title: "Copy the Role ARN and submit below",
-        where: "AWS Console → IAM → Roles → NimbusInspectorRole",
+        title: "Enable Cost Explorer in your AWS Console",
+        where: "AWS Console → Billing and Cost Management → Cost Explorer",
         description:
-          "Open the newly created role and copy the ARN shown at the top. Paste your 12-digit Account ID in the form below and note the Role ARN in the details box. Once the Admin approves, your account is automatically added and synced for all 6 agents.",
+          "Open Cost Explorer once to activate daily cost reporting (AWS may take up to 24 hours to populate data on brand-new accounts). Viewing in the console is free; Nimbus rate-limits API syncs to once every 24 hours to minimize $0.01/request API fees.",
+      },
+      {
+        title: "Verify, connect & sync inside Nimbus",
+        where: "Nimbus → Cloud accounts → Connect live AWS → Step 2",
+        description:
+          "Copy the Role ARN from IAM → Roles → NimbusInspectorRole (e.g., arn:aws:iam::123456789012:role/NimbusInspectorRole). Enter your Account label, 12-digit AWS Account ID, Role ARN, and primary AWS region (e.g., ap-south-1 or us-east-1), then click Verify & connect AWS. Click Sync live AWS to pull billing, inventory, and metrics for all 6 agents.",
       },
     ],
   },
