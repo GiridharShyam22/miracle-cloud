@@ -60,7 +60,7 @@ async def ensure_app_role(migration_url: str, app_password: str) -> None:
                         DO $$
                         BEGIN
                             EXECUTE format(
-                                'ALTER ROLE nimbusiq_app WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT',
+                                'ALTER ROLE nimbusiq_app WITH LOGIN PASSWORD %L NOCREATEDB NOCREATEROLE NOINHERIT',
                                 current_setting('app.bootstrap_pw', true)
                             );
                         END
@@ -75,7 +75,7 @@ async def ensure_app_role(migration_url: str, app_password: str) -> None:
                         DO $$
                         BEGIN
                             EXECUTE format(
-                                'CREATE ROLE nimbusiq_app WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT',
+                                'CREATE ROLE nimbusiq_app WITH LOGIN PASSWORD %L NOCREATEDB NOCREATEROLE NOINHERIT',
                                 current_setting('app.bootstrap_pw', true)
                             );
                         END
