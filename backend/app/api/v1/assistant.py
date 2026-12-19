@@ -1,4 +1,4 @@
-"""Workspace help and deterministic PostgreSQL-only assistant (ZERO LLM calls)."""
+"""Workspace help and PostgreSQL-grounded Groq assistant with deterministic fallback."""
 
 import asyncio
 from collections import defaultdict
@@ -19,6 +19,7 @@ from app.models.entities import (
     AnalysisRun,
     BillingRecord,
     CloudAccount,
+    Organization,
     Recommendation,
     Report,
     Resource,
@@ -44,6 +45,11 @@ class Explanation(StrictModel):
 
 class ChatRequest(StrictModel):
     message: str = Field(min_length=1, max_length=500)
+
+
+class ChatAnswer(StrictModel):
+    reply: str = Field(min_length=5, max_length=1800)
+    suggestions: list[str] = Field(default_factory=list, max_length=4)
 
 
 GLOSSARY = {
@@ -116,6 +122,134 @@ def _match_intent(text: str) -> str:
     return "out_of_scope"
 
 
+async def _build_workspace_context(
+    db: AsyncSession,
+    org_id,
+    accounts: list[CloudAccount],
+    latest_run: AnalysisRun | None,
+) -> dict:
+    org = await db.scalar(select(Organization).where(Organization.id == org_id))
+    since = datetime.now(timezone.utc).date() - timedelta(days=30)
+    bill_rows = (
+        await db.execute(
+            select(BillingRecord.service_name, func.sum(BillingRecord.cost_usd))
+            .where(BillingRecord.org_id == org_id, BillingRecord.usage_date >= since)
+            .group_by(BillingRecord.service_name)
+            .order_by(func.sum(BillingRecord.cost_usd).desc())
+        )
+    ).all()
+    bill_total = sum((Decimal(str(c or 0)) for _, c in bill_rows), Decimal("0"))
+
+    res_rows = (
+        await db.execute(
+            select(Resource.resource_type, Resource.state, func.count())
+            .where(Resource.org_id == org_id)
+            .group_by(Resource.resource_type, Resource.state)
+        )
+    ).all()
+    res_summary = [
+        {"service": rt, "state": st, "count": int(cnt)} for rt, st, cnt in res_rows
+    ]
+
+    recs: list[dict] = []
+    agent_logs: list[dict] = []
+    if latest_run is not None:
+        rec_rows = (
+            await db.scalars(
+                select(Recommendation)
+                .where(
+                    Recommendation.org_id == org_id,
+                    Recommendation.analysis_run_id == latest_run.id,
+                )
+                .order_by(Recommendation.estimated_monthly_savings_usd.desc())
+                .limit(10)
+            )
+        ).all()
+        recs = [
+            {
+                "title": r.title,
+                "action": r.action_type,
+                "resource": (r.evidence or {}).get("resource"),
+                "estimated_monthly_savings_usd": str(r.estimated_monthly_savings_usd),
+                "risk": r.risk_level,
+                "status": r.status,
+                "reasoning": r.reasoning,
+            }
+            for r in rec_rows
+        ]
+        log_rows = (
+            await db.scalars(
+                select(AgentRunLog)
+                .where(
+                    AgentRunLog.org_id == org_id,
+                    AgentRunLog.analysis_run_id == latest_run.id,
+                )
+                .order_by(AgentRunLog.created_at.asc())
+            )
+        ).all()
+        agent_logs = [
+            {
+                "agent": l.agent_name,
+                "status": l.status,
+                "latency_ms": l.latency_ms,
+            }
+            for l in log_rows
+        ]
+
+    report_rows = (
+        await db.scalars(
+            select(Report)
+            .where(Report.org_id == org_id)
+            .order_by(Report.created_at.desc())
+            .limit(10)
+        )
+    ).all()
+
+    return {
+        "organization": {
+            "name": org.name if org else "",
+            "monthly_budget_usd": str(org.monthly_budget_usd) if org else "0.00",
+        },
+        "cloud_accounts": [
+            {
+                "name": a.name,
+                "provider": a.provider,
+                "mode": a.mode,
+                "region": a.aws_region,
+                "last_synced_at": a.last_synced_at.isoformat() if a.last_synced_at else None,
+            }
+            for a in accounts
+        ],
+        "billing_last_30_days": {
+            "total_usd": str(bill_total.quantize(Decimal("0.01"))),
+            "by_service": [
+                {"service": svc, "cost_usd": str(Decimal(str(c or 0)).quantize(Decimal("0.01")))}
+                for svc, c in bill_rows[:10]
+            ],
+        },
+        "resources": res_summary,
+        "latest_analysis_run": (
+            {
+                "data_source": latest_run.data_source,
+                "completed_at": latest_run.completed_at.isoformat() if latest_run.completed_at else None,
+                "summary": latest_run.unified_summary or {},
+                "agent_steps": agent_logs,
+            }
+            if latest_run
+            else None
+        ),
+        "recommendations": recs,
+        "saved_reports": [
+            {
+                "title": r.title,
+                "data_source": r.data_source,
+                "created_at": r.created_at.isoformat(),
+            }
+            for r in report_rows
+        ],
+    }
+
+
 @router.post("/chat")
 async def chat(
     payload: ChatRequest,
@@ -127,7 +261,6 @@ async def chat(
         raise HTTPException(429, "Too many questions. Please wait a moment.")
 
     org = actor.org_id
-    intent = _match_intent(payload.message)
 
     accounts = (
         await db.scalars(
@@ -143,6 +276,46 @@ async def chat(
         .order_by(AnalysisRun.started_at.desc())
         .limit(1)
     )
+
+    if groq_service.is_configured:
+        ctx = await _build_workspace_context(db, org, list(accounts), latest_run)
+        try:
+            answer, _ = await asyncio.wait_for(
+                groq_service.complete_json(
+                    system_prompt=(
+                        "You are the Nimbus Assistant inside a cloud cost optimization platform. "
+                        "Answer the user's question naturally, clearly, and concisely using ONLY "
+                        "the provided workspace_data from their PostgreSQL database. "
+                        "You can summarize, compare, prioritize, explain forecasts, explain why "
+                        "spend is high or recommendations are empty, and answer follow-up questions "
+                        "about their cloud accounts, billing, resources, 6 agents, forecasts, "
+                        "recommendations, and reports. Never invent numbers or resources not in "
+                        "workspace_data. If data is missing (e.g., no sync or no analysis run yet), "
+                        "say so clearly and tell the user which page to open. If the question is "
+                        "completely unrelated to their cloud workspace (sports, weather, coding "
+                        "homework, etc.), politely decline and redirect to cloud/report questions. "
+                        "Also provide 2 to 4 short clickable follow-up suggestions."
+                    ),
+                    context_payload={
+                        "question": payload.message,
+                        "workspace_data": ctx,
+                    },
+                    response_schema=ChatAnswer,
+                    max_tokens=700,
+                ),
+                timeout=18,
+            )
+            return {
+                "topic": "llm",
+                "source": "groq",
+                "has_data": bool(accounts or latest_run),
+                "reply": answer.reply.strip(),
+                "suggestions": answer.suggestions or DEFAULT_SUGGESTIONS,
+            }
+        except (GroqUnavailableError, GroqValidationError, TimeoutError):
+            pass
+
+    intent = _match_intent(payload.message)
 
     if intent == "help":
         return {
