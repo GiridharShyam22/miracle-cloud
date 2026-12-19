@@ -9,7 +9,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
+from app.cloud.live_aws import LiveAWS
 from app.cloud.simulation import SimulatedAWS, SnapshotProvider
+from app.core.config import get_settings
 from app.models.entities import BillingRecord as Bill
 from app.models.entities import CloudAccount as Account
 from app.models.entities import MonitoringMetric as Metric
@@ -18,12 +20,13 @@ from app.services.audit_service import record_audit_event
 from app.services.authz_service import AuthPrincipal, require_permission
 
 provider: SnapshotProvider = SimulatedAWS()
+VISIBLE_SOURCES = ("simulated", "aws_live")
 
 
 def eligible(org: UUID):
     return (
         Account.org_id == org,
-        Account.mode == "simulation",
+        Account.mode.in_(("simulation", "live")),
         Account.provider == "aws",
     )
 
@@ -42,61 +45,98 @@ async def sync(db: AsyncSession, actor: AuthPrincipal, key: UUID) -> dict:
     require_permission(actor, "cloud")
     org = actor.org_id
     acc = await account(db, org, key, lock=True)
-    if any([acc.encrypted_credentials, acc.read_role_arn, acc.exec_role_arn]):
-        raise HTTPException(409, "Use a credential-free simulation account")
     now = datetime.now(timezone.utc)
     end = now.date() - timedelta(days=1)
-    data = await run_in_threadpool(provider.snapshot, acc.account_ref, end)
-    scope = dict(org_id=org, cloud_account_id=key, data_source="simulated")
-    statement = insert(Resource).values(
-        [dict(**scope, **row, updated_at=now) for row in data.resources]
-    )
-    upsert = statement.on_conflict_do_update(
-        index_elements=["org_id", "cloud_account_id", "external_id", "data_source"],
-        set_={
-            "utilization_summary": statement.excluded.utilization_summary,
-            "updated_at": statement.excluded.updated_at,
-            "monthly_cost_usd": case(
-                (
-                    Resource.state.in_(["scheduled", "resized", "archived"]),
-                    Resource.monthly_cost_usd,
-                ),
-                else_=statement.excluded.monthly_cost_usd,
-            ),
-        },
-    )
-    ids = dict(
-        (await db.execute(upsert.returning(Resource.external_id, Resource.id))).all()
-    )
-    await db.execute(
-        insert(Bill)
-        .values([dict(**scope, **row) for row in data.billing])
-        .on_conflict_do_nothing(
-            index_elements=[
-                "org_id",
-                "cloud_account_id",
-                "usage_date",
-                "service_name",
-                "data_source",
-            ]
+
+    if acc.mode == "live":
+        if not acc.read_role_arn or not acc.external_id:
+            raise HTTPException(
+                409, "Live AWS account requires both read_role_arn and external_id"
+            )
+        min_hours = get_settings().aws_cost_explorer_min_interval_hours
+        if acc.last_synced_at and (now - acc.last_synced_at) < timedelta(hours=min_hours):
+            raise HTTPException(
+                429,
+                f"Live AWS Cost Explorer sync is rate-limited to once every {min_hours} hours to avoid AWS API fees.",
+            )
+        live = LiveAWS(acc.read_role_arn, acc.external_id)
+        try:
+            data = await run_in_threadpool(live.snapshot, acc.account_ref, end)
+        except RuntimeError as exc:
+            raise HTTPException(502, str(exc)) from exc
+        data_source = "aws_live"
+        event_type = "cloud_account.live_sync"
+    else:
+        if any([acc.encrypted_credentials, acc.read_role_arn, acc.exec_role_arn]):
+            raise HTTPException(409, "Use a credential-free simulation account")
+        data = await run_in_threadpool(provider.snapshot, acc.account_ref, end)
+        data_source = "simulated"
+        event_type = "cloud_account.simulated_sync"
+
+    scope = dict(org_id=org, cloud_account_id=key, data_source=data_source)
+    ids: dict[str, UUID] = {}
+    if data.resources:
+        statement = insert(Resource).values(
+            [dict(**scope, **row, updated_at=now) for row in data.resources]
         )
-    )
+        upsert = statement.on_conflict_do_update(
+            index_elements=["org_id", "cloud_account_id", "external_id", "data_source"],
+            set_={
+                "utilization_summary": statement.excluded.utilization_summary,
+                "updated_at": statement.excluded.updated_at,
+                "monthly_cost_usd": case(
+                    (
+                        Resource.state.in_(["scheduled", "resized", "archived"]),
+                        Resource.monthly_cost_usd,
+                    ),
+                    else_=statement.excluded.monthly_cost_usd,
+                ),
+            },
+        )
+        ids = dict(
+            (await db.execute(upsert.returning(Resource.external_id, Resource.id))).all()
+        )
+    if data.billing:
+        await db.execute(
+            insert(Bill)
+            .values([dict(**scope, **row) for row in data.billing])
+            .on_conflict_do_nothing(
+                index_elements=[
+                    "org_id",
+                    "cloud_account_id",
+                    "usage_date",
+                    "service_name",
+                    "data_source",
+                ]
+            )
+        )
     for start in range(0, len(data.metrics), 500):
         rows = []
         for sample in data.metrics[start : start + 500]:
             values = sample.copy()
-            resource_id = ids[values.pop("external_id")]
-            rows.append(dict(org_id=org, resource_id=resource_id, **values))
-        await db.execute(
-            insert(Metric)
-            .values(rows)
-            .on_conflict_do_nothing(
-                index_elements=["org_id", "resource_id", "observed_on"]
+            ext_id = values.pop("external_id")
+            resource_id = ids.get(ext_id)
+            if resource_id is None:
+                continue
+            rows.append(
+                dict(
+                    org_id=org,
+                    resource_id=resource_id,
+                    data_source=data_source,
+                    **values,
+                )
             )
-        )
+        if rows:
+            await db.execute(
+                insert(Metric)
+                .values(rows)
+                .on_conflict_do_nothing(
+                    index_elements=["org_id", "resource_id", "observed_on"]
+                )
+            )
     acc.last_synced_at = now
     summary = dict(
-        data_source="simulated",
+        data_source=data_source,
         version=1,
         through=end.isoformat(),
         resources=len(ids),
@@ -107,7 +147,7 @@ async def sync(db: AsyncSession, actor: AuthPrincipal, key: UUID) -> dict:
         db,
         org_id=org,
         actor_user_id=actor.user_id,
-        event_type="cloud_account.simulated_sync",
+        event_type=event_type,
         entity_type="cloud_account",
         entity_id=key,
         metadata=summary,
@@ -133,7 +173,7 @@ async def billing(db: AsyncSession, org: UUID, key: UUID | None, days: int) -> d
         .where(
             Bill.org_id == org,
             Bill.cloud_account_id.in_(accounts),
-            Bill.data_source == "simulated",
+            Bill.data_source.in_(VISIBLE_SOURCES),
             Bill.usage_date >= min(start, month_start),
             Bill.usage_date < today,
         )
@@ -155,7 +195,7 @@ async def billing(db: AsyncSession, org: UUID, key: UUID | None, days: int) -> d
         .where(
             Resource.org_id == org,
             Resource.cloud_account_id.in_(accounts),
-            Resource.data_source == "simulated",
+            Resource.data_source.in_(VISIBLE_SOURCES),
         )
     )
     return dict(
@@ -185,7 +225,7 @@ async def inventory(
     stmt = select(Resource).where(
         Resource.org_id == org,
         Resource.cloud_account_id.in_(accounts),
-        Resource.data_source == "simulated",
+        Resource.data_source.in_(VISIBLE_SOURCES),
     )
     if service:
         stmt = stmt.where(Resource.resource_type == service)
@@ -225,7 +265,7 @@ async def history(db: AsyncSession, org: UUID, resource: UUID, days: int) -> dic
             Resource.org_id == org,
             Resource.id == resource,
             Resource.cloud_account_id.in_(accounts),
-            Resource.data_source == "simulated",
+            Resource.data_source.in_(VISIBLE_SOURCES),
         )
     )
     if target is None:
@@ -242,7 +282,7 @@ async def history(db: AsyncSession, org: UUID, resource: UUID, days: int) -> dic
         .where(
             Metric.org_id == org,
             Metric.resource_id == resource,
-            Metric.data_source == "simulated",
+            Metric.data_source.in_(VISIBLE_SOURCES),
         )
         .order_by(Metric.observed_on.desc())
         .limit(days)

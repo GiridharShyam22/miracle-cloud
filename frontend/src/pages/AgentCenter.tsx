@@ -118,11 +118,7 @@ export function AgentCenter({ view }: { view: string }) {
   useEffect(() => {
     api
       .listCloudAccounts()
-      .then((rows) =>
-        setAccounts(
-          rows.filter((a) => a.mode === "simulation" && a.last_synced_at),
-        ),
-      )
+      .then((rows) => setAccounts(rows.filter((a) => a.last_synced_at)))
       .catch((e) => setError(errorText(e)));
   }, []);
   const active =

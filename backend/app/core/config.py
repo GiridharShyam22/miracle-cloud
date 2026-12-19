@@ -57,6 +57,13 @@ class Settings(BaseSettings):
     admin_org_slug: str = "miracle-cloud"
     admin_email: str = "giridharsyamsamsani@gmail.com"
 
+    # Optional Live AWS cross-account read-only connector (STS AssumeRole + ExternalId)
+    nimbus_aws_account_id: str = ""
+    nimbus_aws_access_key_id: str = Field(default="", repr=False)
+    nimbus_aws_secret_access_key: str = Field(default="", repr=False)
+    nimbus_aws_region: str = "us-east-1"
+    aws_cost_explorer_min_interval_hours: int = Field(default=24, ge=1, le=168)
+
     @field_validator("nimbusiq_encryption_key", mode="after")
     @classmethod
     def ensure_encryption_key(cls, value: str, info) -> str:

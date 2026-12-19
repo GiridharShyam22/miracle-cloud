@@ -154,6 +154,29 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  prepareLiveAws: () =>
+    request<{
+      configured: boolean;
+      nimbus_aws_account_id: string;
+      external_id: string;
+      region: string;
+      cost_explorer_min_interval_hours: number;
+      read_only_policy: Record<string, unknown>;
+      trust_policy: Record<string, unknown>;
+    }>("/api/v1/cloud-accounts/aws/live/prepare", { method: "POST" }),
+
+  connectLiveAws: (payload: {
+    name: string;
+    account_id: string;
+    read_role_arn: string;
+    external_id: string;
+    region: string;
+  }) =>
+    request<CloudAccount>("/api/v1/cloud-accounts/aws/live", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
   deleteCloudAccount: (accountId: string) =>
     request<void>(`/api/v1/cloud-accounts/${encodeURIComponent(accountId)}`, {
       method: "DELETE",

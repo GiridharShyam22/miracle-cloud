@@ -45,3 +45,11 @@ services:
         value: giridharsyamsamsani@gmail.com
       - key: ADMIN_PASSWORD
         sync: false
+      - key: NIMBUS_AWS_ACCOUNT_ID
+        sync: false
+      - key: NIMBUS_AWS_ACCESS_KEY_ID
+        sync: false
+      - key: NIMBUS_AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: NIMBUS_AWS_REGION
+        value: us-east-1
