@@ -253,6 +253,11 @@ export function CloudSetupGuidePage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    const trimmedRef = accountRef.trim();
+    if (!trimmedRef) {
+      setError(`${selected.shortName} account / project / subscription reference is required.`);
+      return;
+    }
     setSubmitting(true);
     setError("");
     setMessage("");
@@ -260,7 +265,7 @@ export function CloudSetupGuidePage() {
       const created = await api.createRequest({
         provider: selected.id,
         request_type: "cloud_integration",
-        account_ref: accountRef,
+        account_ref: trimmedRef,
         details,
       });
       setRequests((prev) => [created, ...prev]);
@@ -450,6 +455,7 @@ export function CloudSetupGuidePage() {
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           <Input
+            required
             label={`${selected.shortName} account / project / subscription reference`}
             placeholder={
               selected.id === "aws"

@@ -118,7 +118,7 @@ export function AppShell() {
 
       {/* Side Panel */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex flex-col border-r border-[#E5E5E2] bg-white transition-[width,transform] duration-200 md:static md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex flex-col rounded-r-2xl border-r border-[#E5E5E2] bg-white transition-[width,transform] duration-200 md:sticky md:top-3 md:my-3 md:ml-3 md:h-[calc(100vh-1.5rem)] md:translate-x-0 md:rounded-2xl md:border md:shadow-sm ${
           mobileOpen ? "translate-x-0 w-64" : "-translate-x-full md:translate-x-0"
         } ${collapsed ? "md:w-[76px]" : "md:w-64"}`}
       >
@@ -296,7 +296,8 @@ export function AppShell() {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 shrink-0 items-center justify-between border-b border-[#E5E5E2] bg-white px-4 md:px-7">
+        <div className="sticky top-0 z-20 md:bg-[#F6F6F4] md:px-3 md:pt-3">
+          <header className="flex h-16 shrink-0 items-center justify-between border-b border-[#E5E5E2] bg-white px-4 md:rounded-2xl md:border md:px-7 md:shadow-sm">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -325,6 +326,7 @@ export function AppShell() {
             </span>
           </div>
         </header>
+        </div>
 
         <main className="flex-1 overflow-y-auto p-4 md:p-7">
           <div className="mx-auto max-w-7xl">
