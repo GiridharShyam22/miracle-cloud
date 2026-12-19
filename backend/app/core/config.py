@@ -1,0 +1,84 @@
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from cryptography.fernet import Fernet
+from pydantic import Field, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        hide_input_in_errors=True,
+        case_sensitive=False,
+    )
+
+    app_name: str = "NimbusIQ"
+    environment: Literal["development", "testing", "staging", "production"] = (
+        "development"
+    )
+
+    # Separate DB roles: owner runs Alembic migrations; non-superuser runs app queries under RLS.
+    database_app_url: str
+    nimbusiq_encryption_key: str
+    # Session & cookies
+    session_ttl_hours: int = Field(default=12, ge=1, le=12)
+    cookie_secure: bool = False
+    cookie_samesite: Literal["lax", "strict"] = "lax"
+    session_cookie_name: str = "nimbusiq_session"
+    csrf_cookie_name: str = "nimbusiq_csrf"
+
+    # CORS
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    # Private storage (never served directly as static files)
+    private_storage_dir: str = "./private_storage"
+
+    # Primary LLM Provider: Groq API (strictly server-side; never exposed to frontend/logs)
+    groq_enable_agents: bool = False
+    groq_enable_help: bool = False
+    groq_api_key: str = Field(default="", repr=False)
+    groq_model: str = "openai/gpt-oss-120b"
+    groq_fallback_model: str = "openai/gpt-oss-20b"
+    groq_timeout_seconds: float = 30.0
+    groq_max_retries: int = 2
+
+    # Rate limits
+    rate_limit_auth_per_minute: int = 20
+    rate_limit_api_per_minute: int = 120
+
+    @field_validator("nimbusiq_encryption_key", mode="after")
+    @classmethod
+    def ensure_encryption_key(cls, value: str, info) -> str:
+        Fernet(value.encode())
+        return value
+
+    @model_validator(mode="after")
+    def check_security(self):
+        if self.environment not in ("development", "testing"):
+            raise ValueError(
+                "External deployment disabled until managed mail and security release checks"
+            )
+        if "*" in self.cors_origins:
+            raise ValueError("Explicit origins required")
+        return self
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [
+            origin.strip() for origin in self.cors_origins.split(",") if origin.strip()
+        ]
+
+    @property
+    def storage_path(self) -> Path:
+        path = Path(self.private_storage_dir).resolve()
+        path.mkdir(mode=0o700, parents=True, exist_ok=True)
+        return path
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

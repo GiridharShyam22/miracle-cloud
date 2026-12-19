@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    color: #111827;
+    background-color: #f8fafc;
+  }
+
+  * {
+    border-color: #e2e8f0;
+  }
+}
+html{font-family:'Inter Variable',sans-serif}
+select{border:1px solid #cbd5e1;padding:8px 12px;font-size:14px;border-radius:7px;background:white;max-width:100%}
+[role=alert],[role=status]{font-size:14px;border-radius:8px;background:#eff6ff;color:#1d4ed8;padding:12px;margin:16px 0}
+[role=alert]{color:#991b1b;background:#fef2f2}
