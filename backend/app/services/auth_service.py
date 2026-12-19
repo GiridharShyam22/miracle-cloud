@@ -200,20 +200,24 @@ async def factor_for(db, user):
 def check_factor(factor, code) -> bool:
     if not factor or not code:
         return False
+    code = code.strip()
     digest = hash_token(code)
     if digest in factor.recovery_hashes:
         factor.recovery_hashes = [h for h in factor.recovery_hashes if h != digest]
         return True
-    step = int(time.time()) // 30
-    totp = pyotp.TOTP(decrypt_secret(factor.totp_secret_encrypted))
-    if (
-        (factor.last_step or 0) >= step
-        or not code.isascii()
-        or not totp.verify(code, for_time=step * 30)
-    ):
+    if not code.isascii():
         return False
-    factor.last_step = step
-    return True
+    step = int(time.time()) // 30
+    last_step = factor.last_step or 0
+    totp = pyotp.TOTP(decrypt_secret(factor.totp_secret_encrypted))
+    for offset in (0, -1, 1):
+        candidate_step = step + offset
+        if candidate_step > last_step and totp.verify(
+            code, for_time=candidate_step * 30
+        ):
+            factor.last_step = candidate_step
+            return True
+    return False
 
 
 async def authenticate_user(payload, ip_address: str | None):
@@ -357,8 +361,9 @@ async def initiate_mfa_setup(p):
             db.add(factor)
         factor.totp_secret_encrypted = encrypt_secret(secret)
         await audit(db, user, "auth.mfa_setup")
+        label = f"{user.full_name} ({user.email})" if user.full_name else user.email
         return pyotp.TOTP(secret).provisioning_uri(
-            name=user.email, issuer_name="NimbusIQ"
+            name=label, issuer_name="NimbusIQ"
         )
 
 

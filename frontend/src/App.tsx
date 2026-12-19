@@ -38,7 +38,7 @@ function AppRoutes() {
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
-  if (pathname === "/mfa")
+  if ((!user.is_portal_admin && !user.mfa_enabled) || pathname === "/mfa")
     return <AuthPage mode="mfa" />;
 
   if (user.is_portal_admin) {

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Link, useNavigate } from "react-router-dom";
 import { Brand } from "../components/Brand";
@@ -17,12 +17,19 @@ export function AuthPage({ mode }: { mode: string }) {
   const navigate = useNavigate();
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [uri, setUri] = useState(""),
-    [codes, setCodes] = useState<string[]>([]);
+    [uri, setUri] = useState("");
+  const setupStarted = useRef(false);
   const signup = mode === "register",
     login = mode === "login",
     forgot = mode === "forgot-password",
     mfa = mode === "mfa";
+  useEffect(() => {
+    if (!mfa || setupStarted.current) return;
+    setupStarted.current = true;
+    void run(async () => {
+      setUri((await api.mfaSetup()).provisioning_uri);
+    });
+  }, [mfa]);
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -37,25 +44,26 @@ export function AuthPage({ mode }: { mode: string }) {
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const payload = Object.fromEntries(new FormData(e.currentTarget));
-    if (!payload.totp_code) delete payload.totp_code;
+    const rawCode = String(payload.totp_code ?? "").replace(/\s+/g, "");
+    if (rawCode) payload.totp_code = rawCode;
+    else delete payload.totp_code;
     void run(async () => {
       if (mfa) {
-        setCodes(
-          (await api.mfaVerify(String(payload.totp_code))).recovery_codes,
-        );
-        setUri("");
+        await api.mfaVerify(String(payload.totp_code));
+        changeSession("/dashboard");
         return;
       }
-      const res = await request<{ is_portal_admin?: boolean } | undefined>(
-        "/api/v1/auth/" + mode,
-        {
-          method: "POST",
-          body: JSON.stringify(payload),
-        },
-      );
-      if (login)
-        changeSession(res?.is_portal_admin ? "/admin/users" : "/dashboard");
-      else
+      const res = await request<
+        { is_portal_admin?: boolean; mfa_enabled?: boolean } | undefined
+      >("/api/v1/auth/" + mode, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      if (login) {
+        if (res?.is_portal_admin) changeSession("/admin/users");
+        else if (!res?.mfa_enabled) changeSession("/mfa");
+        else changeSession("/dashboard");
+      } else
         navigate(forgot ? "/reset-password" : "/login", { replace: true });
     });
   }
@@ -74,64 +82,46 @@ export function AuthPage({ mode }: { mode: string }) {
           </p>
         )}
         {mfa ? (
-          codes.length ? (
-            <>
-              <p>Save these one-time recovery codes privately.</p>
-              {codes.map((c) => (
-                <code className="block text-center" key={c}>
-                  {c}
-                </code>
-              ))}
-              <Button onClick={() => changeSession("/dashboard")}>
-                I saved my codes
-              </Button>
-            </>
-          ) : (
-            <>
-              {!uri ? (
-                <Button
-                  disabled={busy}
-                  onClick={() =>
-                    run(async () =>
-                      setUri((await api.mfaSetup()).provisioning_uri),
-                    )
-                  }
-                >
-                  Set up authenticator
-                </Button>
-              ) : (
-                <>
-                  <QRCodeSVG value={uri} className="mx-auto" size={176} />
-                  <details>
-                    <summary>Enter setup key manually</summary>
-                    <code className="break-all">
-                      {new URL(uri).searchParams.get("secret")}
-                    </code>
-                  </details>
-                  <form className="space-y-4" onSubmit={submit}>
-                    <Input
-                      label="Six-digit code"
-                      name="totp_code"
-                      pattern="[0-9]{6}"
-                      required
-                    />
-                    <Button disabled={busy}>Verify authenticator</Button>
-                  </form>
-                </>
-              )}
-              <Button
-                variant="outline"
-                onClick={() =>
-                  run(async () => {
-                    await api.logout();
-                    changeSession("/login");
-                  })
-                }
-              >
-                Sign out
-              </Button>
-            </>
-          )
+          <>
+            {!uri ? (
+              <p className="text-sm text-[#525252]">
+                {busy
+                  ? "Preparing authenticator setup…"
+                  : "Unable to load authenticator QR code."}
+              </p>
+            ) : (
+              <>
+                <QRCodeSVG value={uri} className="mx-auto" size={176} />
+                <details>
+                  <summary>Enter setup key manually</summary>
+                  <code className="break-all">
+                    {new URL(uri).searchParams.get("secret")}
+                  </code>
+                </details>
+                <form className="space-y-4" onSubmit={submit}>
+                  <Input
+                    label="Six-digit code"
+                    name="totp_code"
+                    pattern="[0-9]{6}"
+                    autoComplete="one-time-code"
+                    required
+                  />
+                  <Button disabled={busy}>Verify authenticator</Button>
+                </form>
+              </>
+            )}
+            <Button
+              variant="outline"
+              onClick={() =>
+                run(async () => {
+                  await api.logout();
+                  changeSession("/login");
+                })
+              }
+            >
+              Sign out
+            </Button>
+          </>
         ) : (
           <>
             <form className="space-y-4" onSubmit={submit}>
@@ -190,9 +180,10 @@ export function AuthPage({ mode }: { mode: string }) {
               )}
               {login && (
                 <Input
-                  label="Authenticator or recovery code"
+                  label="Authenticator code"
                   name="totp_code"
-                  placeholder="If enrolled"
+                  placeholder="6-digit code from your authenticator app"
+                  autoComplete="one-time-code"
                 />
               )}
               <Button className="w-full" disabled={busy}>
