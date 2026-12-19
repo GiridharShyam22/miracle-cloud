@@ -1,79 +1,48 @@
-# NimbusIQ — Deployment Guide (Free-First)
+# NimbusIQ — Deployment Guide (Render + Vercel, Free-First)
 
-## 1. Database Setup (PostgreSQL 18)
+## Zero-Manual-SQL Deployment (Recommended)
 
-Create the database and the non-superuser runtime role (`nimbusiq_app`) before running migrations:
-
-```sql
-CREATE DATABASE nimbusiq;
-CREATE ROLE nimbusiq_app WITH LOGIN PASSWORD '<STRONG_APP_PASSWORD>'
-  NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT;
-```
-
-Run Alembic migrations using your **owner/migration** URL (not `nimbusiq_app`):
-
-```bash
-cd backend
-DATABASE_MIGRATION_URL="postgresql+asyncpg://<OWNER_USER>:<OWNER_PASSWORD>@<HOST>:5432/nimbusiq" \
-  .venv/bin/alembic upgrade head
-```
+NimbusIQ includes an idempotent startup script ([backend/scripts/render_bootstrap.py](backend/scripts/render_bootstrap.py)) and Render Blueprint ([render.yaml](render.yaml)) that automatically:
+1. Creates the non-superuser `nimbusiq_app` PostgreSQL role (`NOBYPASSRLS`).
+2. Runs all Alembic migrations (`alembic upgrade head`) with RLS + composite FKs.
+3. Derives `DATABASE_APP_URL` for the runtime server automatically from Render's `DATABASE_URL` + `NIMBUSIQ_APP_DB_PASSWORD`.
 
 ---
 
-## 2. Backend Environment Variables
+## Step 1 — Deploy Backend + PostgreSQL on Render
 
-Set these in your hosting provider's environment settings (or `backend/.env` locally — never commit `.env`):
-
-| Variable | Value / Notes |
-|---|---|
-| `ENVIRONMENT` | `development` *(keep `development` until email verification & security release checks are re-enabled)* |
-| `DATABASE_APP_URL` | `postgresql+asyncpg://nimbusiq_app:<STRONG_APP_PASSWORD>@<HOST>:5432/nimbusiq` |
-| `NIMBUSIQ_ENCRYPTION_KEY` | Generate with: `python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
-| `CORS_ORIGINS` | Your frontend origin, e.g. `https://your-app.vercel.app` (or `http://localhost:5173`) |
-| `COOKIE_SECURE` | `true` for HTTPS deployments (`false` for `http://localhost`) |
-| `COOKIE_SAMESITE` | `lax` |
-| `PRIVATE_STORAGE_DIR` | `./private_storage` (or `/srv/nimbus/private_storage` in Docker) |
-| `GROQ_API_KEY` | Your Groq API key (server-side only) |
-| `GROQ_MODEL` | `openai/gpt-oss-120b` |
-| `GROQ_FALLBACK_MODEL` | `openai/gpt-oss-20b` |
-| `GROQ_ENABLE_AGENTS` | `true` (set `false` to force deterministic fallback) |
-| `GROQ_ENABLE_HELP` | `true` |
+1. Generate a Fernet encryption key on your Mac:
+   ```bash
+   python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+   ```
+2. In **Render Dashboard**, click **New + → Blueprint** and select `GiridharShyam22/miracle-cloud`.
+3. Render reads `render.yaml` and prompts you for only **3 values**:
+   - `NIMBUSIQ_ENCRYPTION_KEY`: paste the Fernet key from step 1
+   - `CORS_ORIGINS`: temporary placeholder `http://localhost:5173` (update to your Vercel URL in Step 3)
+   - `GROQ_API_KEY`: your Groq API key
+4. Click **Apply**. Render provisions `nimbusiq-db` + `nimbusiq-api`, creates `nimbusiq_app`, runs migrations, and gives you your backend URL (e.g. `https://nimbusiq-api.onrender.com`).
 
 ---
 
-## 3. Backend Deployment (Render / Docker)
+## Step 2 — Deploy Frontend on Vercel
 
-- **Render (`render.yaml`):**
-  - Root Directory: `backend`
-  - Build Command: `pip install -r requirements.lock`
-  - Start Command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-access-log --no-proxy-headers`
-  - Health Check: `/health`
-- **Docker Compose (`docker-compose.yml`):**
-  - `docker compose up --build` (runs PostgreSQL 18 + FastAPI backend on `:8000`)
-
----
-
-## 4. Frontend Deployment (Vercel)
-
-- Root Directory: `frontend`
-- Build Command: `npm run build`
-- Output Directory: `dist`
-- **Important (`frontend/vercel.json`):** Because `frontend/src/services/api.ts` uses `credentials: "same-origin"` and relative `/api/...` paths, add a rewrite in `frontend/vercel.json` before `"/((?!api/|assets/).*)"` to proxy `/api/:path*` to your deployed backend URL:
-
-```json
-{ "source": "/api/:path*", "destination": "https://<YOUR-BACKEND-HOST>/api/:path*" }
-```
-
-*(Note: Keep `frontend/vercel.json` CSP/headers intact; if proxying `/api/:path*` through Vercel, cookies remain same-origin.)*
+1. In [frontend/vercel.json](frontend/vercel.json), add this rewrite **before** the SPA catch-all so `/api/*` proxies to Render and cookies stay first-party same-origin:
+   ```json
+   { "source": "/api/:path*", "destination": "https://<YOUR-RENDER-URL>.onrender.com/api/:path*" },
+   ```
+2. Commit and push to `main`.
+3. In **Vercel Dashboard**, click **Add New → Project** → import `GiridharShyam22/miracle-cloud`:
+   - **Root Directory:** `frontend`
+   - **Framework Preset:** `Vite`
+   - **Build Command:** `npm run build`
+   - **Output Directory:** `dist`
+4. Click **Deploy** and copy your Vercel URL (e.g. `https://miracle-cloud.vercel.app`).
 
 ---
 
-## 5. Verification Commands
+## Step 3 — Link CORS Origin
 
-```bash
-# Backend suite (uses disposable PostgreSQL 18 cluster)
-backend/.venv/bin/pytest backend/tests -v
+In **Render Dashboard → `nimbusiq-api` → Environment**, update:
+- `CORS_ORIGINS` = `https://miracle-cloud.vercel.app` (your exact Vercel URL, no trailing slash).
 
-# Frontend type-check & production bundle
-npm --prefix frontend run build
-```
+Render redeploys automatically (~30s). Your live app is ready!

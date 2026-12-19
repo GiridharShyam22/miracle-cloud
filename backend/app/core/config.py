@@ -1,6 +1,8 @@
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from urllib.parse import parse_qsl, quote, urlencode, urlparse, urlunparse
 
 from cryptography.fernet import Fernet
 from pydantic import Field, field_validator, model_validator
@@ -22,7 +24,7 @@ class Settings(BaseSettings):
     )
 
     # Separate DB roles: owner runs Alembic migrations; non-superuser runs app queries under RLS.
-    database_app_url: str
+    database_app_url: str = ""
     nimbusiq_encryption_key: str
     # Session & cookies
     session_ttl_hours: int = Field(default=12, ge=1, le=12)
@@ -58,6 +60,33 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def check_security(self):
+        if not self.database_app_url:
+            raw_db_url = os.environ.get("DATABASE_URL", "").strip()
+            app_pw = os.environ.get("NIMBUSIQ_APP_DB_PASSWORD", "").strip()
+            if raw_db_url and app_pw:
+                parsed = urlparse(raw_db_url)
+                host_part = parsed.hostname or "localhost"
+                if parsed.port:
+                    host_part = f"{host_part}:{parsed.port}"
+                query_pairs = []
+                for k, v in parse_qsl(parsed.query, keep_blank_values=True):
+                    if k == "sslmode":
+                        if v in ("require", "verify-ca", "verify-full"):
+                            query_pairs.append(("ssl", "require"))
+                    else:
+                        query_pairs.append((k, v))
+                self.database_app_url = urlunparse(
+                    (
+                        "postgresql+asyncpg",
+                        f"nimbusiq_app:{quote(app_pw, safe='')}@{host_part}",
+                        parsed.path,
+                        parsed.params,
+                        urlencode(query_pairs),
+                        "",
+                    )
+                )
+        if not self.database_app_url:
+            raise ValueError("DATABASE_APP_URL (or DATABASE_URL + NIMBUSIQ_APP_DB_PASSWORD) is required")
         if self.environment not in ("development", "testing"):
             raise ValueError(
                 "External deployment disabled until managed mail and security release checks"

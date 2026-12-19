@@ -1,3 +1,8 @@
+databases:
+  - name: nimbusiq-db
+    plan: free
+    databaseName: nimbusiq
+
 services:
   - type: web
     name: nimbusiq-api
@@ -5,15 +10,19 @@ services:
     rootDir: backend
     plan: free
     buildCommand: pip install -r requirements.lock
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-access-log --no-proxy-headers
+    startCommand: python scripts/render_bootstrap.py && uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-access-log --no-proxy-headers
     healthCheckPath: /health
     envVars:
       - key: ENVIRONMENT
         value: development
-      - key: DATABASE_APP_URL
-        sync: false
-      - key: NIMBUSIQ_ENCRYPTION_KEY
+      - key: DATABASE_URL
+        fromDatabase:
+          name: nimbusiq-db
+          property: connectionString
+      - key: NIMBUSIQ_APP_DB_PASSWORD
         generateValue: true
+      - key: NIMBUSIQ_ENCRYPTION_KEY
+        sync: false
       - key: CORS_ORIGINS
         sync: false
       - key: COOKIE_SECURE
