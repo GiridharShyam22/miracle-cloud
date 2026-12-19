@@ -381,7 +381,7 @@ async def recommendations(
         .where(
             Recommendation.org_id == org,
             Recommendation.analysis_run_id == key,
-            Recommendation.data_source == "simulated",
+            Recommendation.data_source.in_(("simulated", "aws_live")),
         )
         .order_by(Recommendation.evidence["rank"].as_integer())
         .offset(offset)

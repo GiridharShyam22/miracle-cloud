@@ -474,7 +474,9 @@ function Results({
                     .join(" · ")}
                   {e.cpu_week_change != null
                     ? " · CPU change " + e.cpu_week_change + " pp"
-                    : " · " + e.storage_gb + " GB"}
+                    : e.storage_gb != null
+                      ? " · " + e.storage_gb + " GB"
+                      : ""}
                 </p>
               </Card>
             );
