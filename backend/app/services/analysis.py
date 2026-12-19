@@ -32,7 +32,9 @@ from app.services.job_scope import analysis_scope
 
 async def version(db: AsyncSession, org: UUID, key: UUID):
     acc = await cloud_data.account(db, org, key, lock=True)
-    if not acc.last_synced_at or acc.last_synced_at.date() != datetime.now(UTC).date():
+    if not acc.last_synced_at:
+        raise HTTPException(409, "Sync the account before analyzing it.")
+    if acc.mode == "simulation" and acc.last_synced_at.date() != datetime.now(UTC).date():
         raise HTTPException(409, "Sync the simulation today before analyzing it.")
     budget = await db.scalar(
         select(Organization.monthly_budget_usd)
@@ -47,11 +49,12 @@ async def version(db: AsyncSession, org: UUID, key: UUID):
             Resource.org_id == org, Resource.cloud_account_id == key
         )
     )
-    return acc.last_synced_at, budget, count, inventory_version
+    source = "aws_live" if acc.mode == "live" else "simulated"
+    return acc.last_synced_at, budget, count, inventory_version, source
 
 
 async def load(db: AsyncSession, org: UUID, key: UUID, stamp: tuple) -> Snapshot:
-    synced, budget, count, _ = stamp
+    synced, budget, count, _, source = stamp
     end = synced.date() - timedelta(days=1)
     bills = (
         await db.execute(
@@ -63,48 +66,55 @@ async def load(db: AsyncSession, org: UUID, key: UUID, stamp: tuple) -> Snapshot
             .where(
                 BillingRecord.org_id == org,
                 BillingRecord.cloud_account_id == key,
-                BillingRecord.data_source == "simulated",
+                BillingRecord.data_source == source,
                 BillingRecord.usage_date.between(end - timedelta(days=89), end),
             )
             .order_by(BillingRecord.usage_date, BillingRecord.service_name)
         )
     ).all()
-    coverage = defaultdict(set)
-    for day, name, cost in bills:
-        coverage[day].add(name)
-    if len(coverage) != 90 or any(
-        names != {"EC2", "EBS", "RDS", "S3", "ALB"} for names in coverage.values()
-    ):
-        raise HTTPException(409, "Incomplete simulation billing. Sync again.")
+    if source == "simulated":
+        coverage = defaultdict(set)
+        for day, name, cost in bills:
+            coverage[day].add(name)
+        if len(coverage) != 90 or any(
+            names != {"EC2", "EBS", "RDS", "S3", "ALB"} for names in coverage.values()
+        ):
+            raise HTTPException(409, "Incomplete simulation billing. Sync again.")
     rows = (
         await db.scalars(
             select(Resource)
             .where(
                 Resource.org_id == org,
                 Resource.cloud_account_id == key,
-                Resource.data_source == "simulated",
+                Resource.data_source == source,
             )
             .order_by(Resource.id)
         )
     ).all()
-    if not rows:
+    if source == "simulated" and not rows:
         raise HTTPException(409, "No simulated resources. Sync again.")
+    if source == "aws_live" and not rows and not bills:
+        raise HTTPException(
+            409,
+            "No live AWS billing or resources were found in the synced region yet. Confirm Cost Explorer is enabled and resources exist in the selected region.",
+        )
     samples = defaultdict(list)
-    M = MonitoringMetric
-    points = await db.execute(
-        select(
-            M.resource_id, M.cpu_pct, M.memory_pct, M.network_mb, M.storage_gb, M.iops
+    if rows:
+        M = MonitoringMetric
+        points = await db.execute(
+            select(
+                M.resource_id, M.cpu_pct, M.memory_pct, M.network_mb, M.storage_gb, M.iops
+            )
+            .where(
+                M.org_id == org,
+                M.resource_id.in_([r.id for r in rows]),
+                M.data_source == source,
+                M.observed_on.between(end - timedelta(days=29), end),
+            )
+            .order_by(M.observed_on)
         )
-        .where(
-            M.org_id == org,
-            M.resource_id.in_([r.id for r in rows]),
-            M.data_source == "simulated",
-            M.observed_on.between(end - timedelta(days=29), end),
-        )
-        .order_by(M.observed_on)
-    )
-    for point in points.mappings():
-        samples[point["resource_id"]].append(dict(point))
+        for point in points.mappings():
+            samples[point["resource_id"]].append(dict(point))
     resources = []
     for r in rows:
         env = r.tags.get("Environment")
@@ -188,6 +198,7 @@ async def run(actor: AuthPrincipal, key: UUID, requested: bool) -> UUID:
         )
     result = await analyze(snapshot, enabled)
     summary = summarize(result)
+    source = stamp[4]
     async with analysis_scope(actor) as db:
         if await version(db, org, key) != stamp:
             raise HTTPException(409, "Inputs changed. Run analysis again.")
@@ -200,7 +211,7 @@ async def run(actor: AuthPrincipal, key: UUID, requested: bool) -> UUID:
                 started_at=started,
                 completed_at=datetime.now(UTC),
                 status="completed",
-                data_source="simulated",
+                data_source=source,
                 unified_summary=summary,
             )
         )
@@ -246,7 +257,7 @@ async def run(actor: AuthPrincipal, key: UUID, requested: bool) -> UUID:
                     },
                     proposed_action_payload={},
                     status="advisory",
-                    data_source="simulated",
+                    data_source=source,
                 )
             )
         await record_audit_event(
@@ -272,7 +283,7 @@ def history_query(org: UUID):
             *cloud_data.eligible(org),
             AnalysisRun.org_id == org,
             AnalysisRun.status == "completed",
-            AnalysisRun.data_source == "simulated",
+            AnalysisRun.data_source.in_(("simulated", "aws_live")),
             AnalysisRun.unified_summary["version"].as_integer() == 1,
         )
     )
