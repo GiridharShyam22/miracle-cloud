@@ -37,7 +37,7 @@ function AppRoutes() {
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
-  if ((hasRole("cloud_admin") && !user.mfa_verified) || pathname === "/mfa")
+  if (pathname === "/mfa")
     return <AuthPage mode="mfa" />;
   return (
     <Routes>

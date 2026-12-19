@@ -1,3 +1,7 @@
+# Phase 6 human review
+
+The analysis workflow stops at recommendations. Only the separate authenticated [approval service](backend/app/services/approval_service.py) can request a simulated transition from the [database gate](backend/alembic/versions/0007_reviewed_operation.py). No model or AWS client participates. The simulation models scheduled EC2 at 60%, resized EC2 at 75% and archived unattached EBS at 20% of baseline cost. State and cost are read back after the update. Verified simulated savings use the difference between stored costs, rounded to cents. A failed readback restores the prior resource.
+
 # NimbusIQ Phase 5 agent workflow
 
 The API uses [Google ADK](backend/app/agents/workflow.py) (`SequentialAgent`, `ParallelAgent`, `BaseAgent`, `Runner`, `InMemorySessionService`) and [Python analytics](backend/app/agents/analytics.py). Each invocation receives a new simulated account snapshot. There is no persistent checkpointer, shared conversation, cloud client or database tool.

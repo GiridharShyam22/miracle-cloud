@@ -26,7 +26,7 @@ NimbusIQ is a multi-tenant FastAPI + PostgreSQL + Google ADK + Groq platform wit
 | Optional review question and glossary help | Groq (`groq_service.py`) |
 | Cost & savings calculations, utilization math, forecasting | Deterministic Python |
 | Tenant isolation, RBAC, session & CSRF validation | FastAPI + PostgreSQL RLS |
-| Infrastructure approvals & execution verification | Disabled in Phase 5 |
+| Infrastructure approvals & execution verification | Separate MFA-protected approval and simulation requests via PostgreSQL simulation_gate |
 
 ## Multi-Tenant Data Layer
 

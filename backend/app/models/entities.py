@@ -476,6 +476,7 @@ class ApprovalDecision(Base):
     )
     decision: Mapped[str] = mapped_column(String(20), nullable=False)
     comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reviewed_operation: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     decided_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )

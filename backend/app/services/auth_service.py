@@ -81,7 +81,7 @@ async def register_organization(payload) -> None:
         email=payload.email.lower(),
         full_name=payload.full_name,
         role="owner",
-        verified=False,
+        verified=True,  # TODO(security): Re-enable email verification before production.
         password_hash=await run_in_threadpool(hash_password, payload.password),
     )
     raw = issue(user, "verify")

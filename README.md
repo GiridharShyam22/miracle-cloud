@@ -2,7 +2,7 @@
 
 > **Intelligence That Optimizes Every Cloud Resource.**
 
-Phase 5 integrates a React, TypeScript, Vite and Tailwind frontend with FastAPI and PostgreSQL. Use synthetic data only. Public charts are illustrative. Signed-in workspaces use tenant-scoped API records. There is no live AWS integration, external mail delivery or infrastructure execution.
+Phase 6 integrates a React, TypeScript, Vite and Tailwind frontend with FastAPI and PostgreSQL. Use synthetic data only. Public charts are illustrative. Signed-in workspaces use tenant-scoped API records. There is no live AWS integration, external mail delivery or infrastructure execution.
 
 ## Explore simulated AWS data
 
@@ -14,9 +14,15 @@ The data window ends yesterday in UTC. Sync is manual. A dash indicates missing 
 
 ## Analyze a simulation
 
-Sync the account today in UTC. Open **AI Agent Center**, select the account and choose **Run analysis**. Analysts, cloud admins, organization admins and owners can start runs. Viewers can read saved results. The picker lists the latest 25 runs for an account. **Cost Forecasting** explains the projection and **Recommendations** shows ranked scenarios, evidence, impact and risk. All estimates are illustrative. No approvals or execution are available.
+Sync the account today in UTC. Open **AI Agent Center**, select the account and choose **Run analysis**. Analysts, cloud admins, organization admins and owners can start runs. Viewers can read saved results. The picker lists the latest 25 runs for an account. **Cost Forecasting** explains the projection and **Recommendations** shows ranked scenarios, evidence, impact and risk. All estimates are illustrative. Analysis alone never executes an operation.
 
 See [Agent workflow](AGENT_WORKFLOW.md) for assumptions. On an existing development installation, install the updated requirements.lock with the backend virtual environment, migrate and restart the API.
+
+## Review and simulate
+
+Open **Recommendations** and choose **Review this run in Approval Center**. Owners, organization admins and cloud admins with MFA can review the exact resource, operation, evidence, cost and risk. Choose **Review decision** and then **Approve simulation** or **Reject**. Approval records the decision and leaves the resource untouched. A second administrator is optional. Use **Review execution** and **Run simulation** to apply the approved operation.
+
+**Execution History** shows verified, blocked and failed attempts. Dashboard savings are simulated monthly cost differences. They do not represent AWS invoices or realized savings. Historical billing remains unchanged. Sync preserves the modified inventory state and monthly cost. Syncing again invalidates older operations, so analyze again before reviewing new changes. Removing the simulation removes its associated decisions and execution history. The audit events remain.
 
 ## Frontend
 

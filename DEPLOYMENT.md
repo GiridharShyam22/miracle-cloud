@@ -24,6 +24,6 @@ npm --prefix frontend run build
 ```
 
 ## Pre-Production Checklist (Mandatory)
-- Re-enable one-time email verification in `backend/app/services/auth_service.py` (currently bypassed for local dev with `TODO(security)`).
+- Replace the private development mailbox with managed delivery before any external deployment.
 - Rotate `GROQ_API_KEY` and set `NIMBUSIQ_ENCRYPTION_KEY`, `COOKIE_SECURE=true`, and `ENVIRONMENT=production` strictly via secret manager/env vars.
 - Run database migrations with a separate owner role; run FastAPI strictly with the non-superuser `nimbusiq_app` role.

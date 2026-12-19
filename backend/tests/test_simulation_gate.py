@@ -1,15 +1,15 @@
 """Exercise the public workflow with real sessions, RLS and generated agent output."""
 
 import asyncio
+from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID, uuid4
-from decimal import Decimal
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.database import tenant_session
-from tests.test_intelligence import synced, start
 from tests.test_cloud import headers
+from tests.test_intelligence import start, synced
 
 BASE = "/api/v1/approvals"
 
@@ -79,10 +79,9 @@ async def test_exact_approval_replay_and_tenant_boundary(app_client):
         str(v["verified_monthly_savings_usd"])
     )
     assert (await c.get("/api/v1/executions", headers=headers(b))).json()["items"] == []
-    assert (await c.get(BASE, headers=headers(b))).json()["items"] == others or all(
-        i["org_id"] == b["org_id"]
-        for i in (await c.get(BASE, headers=headers(b))).json()["items"]
-    )
+    foreign = (await c.get(BASE, headers=headers(b))).json()["items"]
+    assert {i["id"] for i in foreign} == {i["id"] for i in others}
+    assert all(i["org_id"] == b["org_id"] for i in foreign)
     summary = (
         await c.get(BASE + "/summary?account_id=" + key, headers=headers(a))
     ).json()
@@ -162,3 +161,69 @@ async def test_verification_failure_rolls_back(app_client, pg_cluster):
         async with admin.begin() as db:
             await db.execute(text("DROP FUNCTION IF EXISTS force_mismatch() CASCADE"))
         await admin.dispose()
+
+
+async def test_changed_recommendation_is_not_approved(app_client, pg_cluster):
+    c = app_client
+    a, _, items = await setup(c)
+    r = items[0]
+    d = (await decide(c, a, r)).json()["recommendation"]["decision_id"]
+    admin = create_async_engine(pg_cluster["fixture_admin_url"])
+    try:
+        async with admin.begin() as db:
+            await db.execute(
+                text(
+                    "UPDATE recommendations SET performance_impact='Revised impact' WHERE id=:id"
+                ),
+                {"id": UUID(r["id"])},
+            )
+    finally:
+        await admin.dispose()
+    result = (await execute(c, a, r, d)).json()
+    assert result["execution"]["status"] == "blocked"
+    assert (
+        result["execution"]["verification_result"]["reason"]
+        == "Recommendation changed since approval"
+    )
+    assert result["recommendation"]["verified_monthly_savings_usd"] is None
+
+
+async def test_approved_actions_have_independent_cost_verification(app_client):
+    c = app_client
+    a, _, items = await setup(c)
+    actions = {r["action_type"]: r for r in items}
+    assert "storage" in actions and "schedule" in actions
+    for name, r in actions.items():
+        d = (await decide(c, a, r)).json()["recommendation"]["decision_id"]
+        result = (await execute(c, a, r, d)).json()
+        assert result["execution"]["status"] == "verified"
+        v = result["execution"]["verification_result"]
+        assert (
+            v["new_state"]
+            == {"schedule": "scheduled", "storage": "archived", "resize": "resized"}[
+                name
+            ]
+        )
+        rate = {"schedule": "0.60", "storage": "0.20", "resize": "0.75"}[name]
+
+        assert Decimal(str(v["new_cost"])) == (
+            Decimal(r["evidence"]["baseline"]) * Decimal(rate)
+        ).quantize(Decimal(".01"), rounding=ROUND_HALF_UP)
+
+
+async def test_session_revoked_between_decision_and_execution(app_client):
+    c = app_client
+    a, _, items = await setup(c)
+    r = items[0]
+    d = (await decide(c, a, r)).json()["recommendation"]["decision_id"]
+    async with tenant_session(UUID(a["org_id"])) as db:
+        await db.execute(text("UPDATE sessions SET revoked_at=now()"))
+    assert (await execute(c, a, r, d)).status_code == 401
+    async with tenant_session(UUID(a["org_id"])) as db:
+        assert await db.scalar(text("SELECT count(*) FROM execution_logs")) == 0
+        assert (
+            await db.scalar(
+                text("SELECT count(*) FROM recommendations WHERE status='approved'")
+            )
+            == 1
+        )

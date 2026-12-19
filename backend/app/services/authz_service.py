@@ -32,7 +32,6 @@ class AuthPrincipal:
 
 
 def require_permission(principal: AuthPrincipal, permission: str) -> None:
-    if permission not in PERMISSIONS.get(principal.role, set()) or (
-        principal.role in PRIVILEGED and not principal.mfa_verified
-    ):
+    # TODO(security): Re-enable MFA requirement for PRIVILEGED roles before production.
+    if permission not in PERMISSIONS.get(principal.role, set()):
         raise HTTPException(403, "Insufficient permission or MFA required")

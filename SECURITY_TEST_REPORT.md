@@ -1,12 +1,14 @@
-# NimbusIQ — Security Test Report
+# NimbusIQ Phase 6 local test report
 
-**Date:** 2026-12-19  
-**Backend Test Command:** `backend/.venv/bin/pytest backend/tests -v`  
-**Result:** **41 passed, 0 failed** (`2` upstream Google ADK deprecation warnings) in `18.37s`  
-**Frontend Build Command:** `npm --prefix frontend run build`  
-**Result:** **Passed** (`tsc && vite build`, `0` errors, built in `280ms`)
+On 19 December 2026 all 47 backend tests passed against a disposable PostgreSQL cluster migrated through 0007_reviewed_operation. Run `.venv/bin/python -m pytest -q` from backend. The suite reported 40 Google ADK deprecation warnings for ParallelAgent and SequentialAgent.
 
-## Test Suites Verified
+Both Chrome tests passed with `npm test` from frontend, including the TypeScript and Vite production build. They covered an owner approving without executing, separately running the simulation, rejecting another recommendation, reading history and dashboard totals, and a viewer being denied both writes. Bandit found no medium or high severity issues in backend/app.
+
+The local development database was upgraded through 0007. No development recommendations were approved or executed during testing. All operations used simulation fixtures. These results provide no evidence of live AWS operation or real-world savings.
+
+## Backend coverage
+
+- `test_simulation_gate.py` — 6/6 passed. Concurrent decisions and executions, CSRF, cross-tenant requests, replay, changed operation, stale sync, session revocation, readback failure with rollback, audit and simulated cost checks.
 - `test_security_isolation.py` — 6/6 PASSED (cross-tenant API, RLS, composite FKs, append-only audit, concurrent connection isolation, auth/CSRF/MFA/RBAC, cache & storage isolation, rate limiting)
 - `test_foundation.py` — 12/12 PASSED (reset replay/revocation, session/membership expiry, request guard, roles & cross-session CSRF, runtime least-privilege grants, email verification rules)
 - `test_cloud.py` — 6/6 PASSED (deterministic simulation calendar, sync & reconcile, tenant limits, rollback on failure, live DB guard)
@@ -15,6 +17,6 @@
 - `test_approvals_and_execution.py` — 1/1 PASSED (cross-tenant approval `404`, simulation execution + separate verified savings, `409` duplicate decision guard, protected `env=production` pre-flight block, rejection audit)
 - `test_phase3.py` — 1/1 PASSED (assistant scope & data minimization)
 
-## Known Reminders / Open Items
-1. Re-enable one-time email verification in `backend/app/services/auth_service.py` before any public/production deployment.
-2. Rotate the `GROQ_API_KEY` previously shared in chat.
+## Remaining limitations
+
+Email verification uses a private local mailbox. Replace the delivery mechanism before external use. Rotate the previously shared Groq credential. No live provider access was needed for this workflow.
