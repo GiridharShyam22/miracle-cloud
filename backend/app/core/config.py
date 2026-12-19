@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     admin_email: str = "giridharsyamsamsani@gmail.com"
 
     # Optional Live AWS cross-account read-only connector (STS AssumeRole + ExternalId)
-    nimbus_aws_account_id: str = ""
+    nimbus_aws_account_id: str = "401811812356"
     nimbus_aws_access_key_id: str = Field(default="", repr=False)
     nimbus_aws_secret_access_key: str = Field(default="", repr=False)
     nimbus_aws_region: str = "us-east-1"
