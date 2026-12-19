@@ -262,6 +262,18 @@ export const api = {
       `/api/v1/admin/requests/${encodeURIComponent(requestId)}`,
       { method: "PATCH", body: JSON.stringify(payload) },
     ),
+
+  chatAssistant: (message: string) =>
+    request<{
+      reply: string;
+      topic: string;
+      source: string;
+      has_data: boolean;
+      suggestions: string[];
+    }>("/api/v1/assistant/chat", {
+      method: "POST",
+      body: JSON.stringify({ message }),
+    }),
 };
 
 export interface ApprovalItem {

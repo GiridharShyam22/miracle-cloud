@@ -19,6 +19,7 @@ import {
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { NimbusMark } from "../Brand";
+import { NimbusChatbot } from "../NimbusChatbot";
 import { Badge } from "../ui/primitives";
 
 interface NavItem {
@@ -332,6 +333,7 @@ export function AppShell() {
           </div>
         </main>
       </div>
+      <NimbusChatbot />
     </div>
   );
 }
