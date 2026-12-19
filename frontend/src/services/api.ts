@@ -146,6 +146,11 @@ export const api = {
       body: JSON.stringify({ role }),
     }),
 
+  deactivateOrgUser: (userId: string) =>
+    request<void>(`/api/v1/org/users/${encodeURIComponent(userId)}`, {
+      method: "DELETE",
+    }),
+
   listCloudAccounts: () => request<CloudAccount[]>("/api/v1/cloud-accounts"),
 
   createCloudAccount: (payload: { name: string; account_ref: string }) =>
@@ -227,6 +232,19 @@ export const api = {
     request<{ recommendation: ApprovalItem; execution: ExecutionItem | null }>(
       `/api/v1/approvals/${encodeURIComponent(recommendationId)}/decide`,
       { method: "POST", body: JSON.stringify(payload) },
+    ),
+
+  getApprovalsSummary: (accountId?: string) =>
+    request<{
+      pending: number;
+      approved: number;
+      executed: number;
+      blocked: number;
+      failed: number;
+      verified_usd: string;
+    }>(
+      "/api/v1/approvals/summary" +
+        (accountId ? `?account_id=${encodeURIComponent(accountId)}` : ""),
     ),
 
   listExecutions: (offset: number) =>

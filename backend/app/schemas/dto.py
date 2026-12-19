@@ -123,7 +123,7 @@ class CloudAccountResponse(BaseModel):
 class ReportCreateRequest(StrictModel):
     title: str = Field(min_length=2, max_length=200)
     payload: dict[str, Any] = Field(default_factory=dict)
-    data_source: Literal["simulated"] = "simulated"
+    data_source: Literal["simulated", "aws_live"] = "simulated"
 
 
 class ReportResponse(BaseModel):
